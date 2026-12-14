@@ -41,8 +41,11 @@ kommt nicht wieder: Es lädt seine ganze CSS und bringt ein zweites Design-Syste
 
 ## Ladezeit beim Start
 
-1. Der Browser lädt `index.html`, den Haupt-Chunk und das CSS. Stand 02.11.2026: JavaScript 492 kB
-   (155 kB gzip), CSS 60 kB (11 kB gzip). Sonner mit `next-themes` brachte davon 36 kB (10 kB gzip).
+1. Der Browser lädt `index.html`, den Haupt-Chunk und das CSS. Stand 14.12.2026: JavaScript 1.043 kB
+   (300 kB gzip) in einem Chunk, CSS 62 kB (11 kB gzip). Bis Vite 8.3 waren es ein Haupt-Chunk mit 465 kB und
+   sechs per `modulepreload` mitgeladene Chunks, zusammen gleich groß. Vite 8.4 legt sie zusammen und warnt
+   deshalb vor Chunks über 500 kB. Maßgeblich ist das gesamte JavaScript beim Start, nicht der Haupt-Chunk
+   allein. Sonner mit `next-themes` bringt davon 36 kB (10 kB gzip).
 2. Der Cache aus dem localStorage steht sofort zur Verfügung, gespeicherte Daten erscheinen ohne Request.
 3. Der angemeldete User (`/api/auth/me`) wird nie aus dem Cache genommen, sondern immer beim Server erfragt.
    Bis zur Antwort zeigt `UserProvider` „Laden“.
