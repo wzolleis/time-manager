@@ -8,9 +8,11 @@ import {DaySchema} from "./date-schemas";
 export const SOLL_SETTING_ID = "fcf78946-28c3-4152-9abb-35af0c50cb8f"; // "Soll", Stunden pro Tag
 export const VACATION_DAYS_SETTING_ID = "6fdfc98d-8096-4e64-92be-638b938929ed"; // "Urlaubstage" pro Jahr
 export const SHOW_ACTION_BAR_SETTING_ID = "e2e48edb-c612-466e-a886-03c72466e4f3"; // "Action Bar", sofort gültig
+export const SKIP_WEEKEND_SETTING_ID = "fb26ccb5-8bec-4099-8670-4250353ff2cb"; // "Wochenende überspringen", sofort gültig
 export const DEFAULT_SOLL_HOURS = 8;
 export const DEFAULT_VACATION_DAYS = 30;
 export const DEFAULT_SHOW_ACTION_BAR = true;
+export const DEFAULT_SKIP_WEEKEND = true;
 
 const value = z.string().trim().min(1, "Bitte einen Wert eingeben").max(100);
 

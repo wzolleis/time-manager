@@ -7,7 +7,6 @@ import {DataTable, type DataTableColumnDef} from "@/components/table/data-table"
 import {actionsColumn} from "@/components/table/actions-column";
 import {useTimeFormat} from "@/lib/use-time-format";
 import {formatDate, formatDuration, formatTime, dayKindLabel} from "@shared/format";
-import {addDays} from "@shared/day-range";
 import {EntryActions} from "@features/reports/components/time-entry-actions";
 import {TimeEntryCreateDialog} from "@features/reports/components/time-entry-create-dialog";
 import {TimeEntryMergeDialog} from "@features/reports/components/time-entry-merge-dialog";
@@ -78,8 +77,8 @@ export function ReportDailyEdit({day}: {day: Day}) {
 
             <PeriodNav
                 unit="day"
-                onPrevious={() => setDay(addDays(day, -1))}
-                onNext={() => setDay(addDays(day, 1))}
+                onPrevious={() => setDay(report.previousDay)}
+                onNext={() => setDay(report.nextDay)}
                 onCurrent={() => setDay(today)}
                 currentDisabled={day === today}
                 picker={

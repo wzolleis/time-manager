@@ -172,9 +172,14 @@ dieser Art lässt `checkSequence` nicht mehr zu.
   Darunter am heutigen Tag die Stempelkarte, dann Navigation, Karten und Tabelle. Darunter Name des Users und der Tag mit
   `formatDate`, z. B. „Jack · Mittwoch, 14.10.2026“.
 - **Tag wählen:**
-  - Pfeil „Vorheriger Tag“ (←) und Pfeil „Nächster Tag“ (→), je ein Tag
+  - Pfeil „Vorheriger Tag“ (←) und Pfeil „Nächster Tag“ (→), je ein Tag. Mit der Einstellung „Wochenende
+    überspringen“ (`user-settings.md`, Default „Ja“) zählen Samstage und Sonntage ohne Buchung nicht: Ohne
+    Buchungen am Wochenende führt → vom Freitag auf den Montag und ← vom Montag auf den Freitag. Ein gebuchter
+    Wochenendtag bleibt erreichbar, Feiertage werden nicht übersprungen. Solange Einstellungen oder Buchungen
+    nicht geladen sind, gilt der Default und das Wochenende als leer.
   - Datumsfeld „Tag wählen“, ein leerer Wert wird ignoriert
   - Button „Heute“, deaktiviert, solange heute angezeigt wird
+  - Datumsfeld, „Heute“ und Links aus anderen Berichten zeigen auch einen leeren Samstag oder Sonntag.
   - Der gewählte Tag steht in der Adresse. Pfeile, Datumsfeld und „Heute“ navigieren auf die Adresse des
     neuen Tags, der Zurück-Button des Browsers springt zum vorherigen Tag.
 - **Button „Buchung nachtragen“** öffnet `TimeEntryCreateDialog` (Regel 9).
@@ -210,11 +215,12 @@ Lesender Use Case: Views und Services, kein Repository. Alle Bausteine sind vorh
 |------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Views      | `../../src/views/time-entries.ts`, `projects.ts`, `vacations.ts`, `holidays.ts`, `sick-leaves.ts` | `useTimeEntries`, `useProjects`, `useVacations`, `useHolidays`, `useSickLeaves`                                                                                                    |
 | Service    | `../../shared/day-range.ts`                                                                       | `localDayRange`, `addDays`                                                                                                                                                         |
+| Service    | `../../shared/week.ts`                                                                            | `stepDay`: Tag für die Pfeile, mit und ohne leere Wochenendtage                                                                                                                    |
 | Service    | `../../shared/time-report.ts`                                                                     | `dayTotals`: Arbeitszeit, Pausen, `running`, `missingGehen`; `dayDiffMs`: Differenz oder `null`                                                                                    |
 | Service    | `../../shared/target-hours.ts`                                                                    | `targetMs`, `dayKind`                                                                                                                                                              |
 | Service    | `../../shared/time-rules.ts`                                                                      | `localDay`, `firstBookingDay`, `nextType`, `buildPeriods`                                                                                                                          |
 | Service    | `../../shared/sick-leave-rules.ts`                                                                | `isSickDay` für die Markierung, `withoutSickDays` steckt in `dayTotals`                                                                                                            |
-| Use Case   | `../../src/features/reports/use-cases/use-show-daily-report.ts`                                   | `useShowDailyReport(day)`, liefert `rows` (`DailyReportRow` mit `ignored`), `totals`, `target`, `kind`, `holidayName`, `diff` (`null`: „–“), `next`, `isPending`, `error`, `retry` |
+| Use Case   | `../../src/features/reports/use-cases/use-show-daily-report.ts`                                   | `useShowDailyReport(day)`, liefert `previousDay`, `nextDay`, `rows` (`DailyReportRow` mit `ignored`), `totals`, `target`, `kind`, `holidayName`, `diff` (`null`: „–“), `next`, `isPending`, `error`, `retry` |
 | Komponente | `../../src/features/reports/components/report-daily-edit.tsx`                                     | `ReportDailyEdit`, zeigt nur an, hält den gewählten Tag, zeigt heute die `StampCard`                                                                                               |
 | Komponente | `../../src/features/reports/components/stamp-card.tsx`                                            | `StampCard` mit Use Case `useStampTime` (stempeln, Status, fehlendes Gehen)                                                                                                        |
 | Komponente | `../../src/features/reports/utils/day-kind-label.ts`                                              | Hinweis zum Soll je `DayKind`                                                                                                                                                      |

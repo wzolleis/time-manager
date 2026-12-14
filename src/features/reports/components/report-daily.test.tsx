@@ -2,6 +2,7 @@
 import {beforeEach, describe, expect, it} from "vitest";
 import {fireEvent, screen, waitFor} from "@testing-library/react";
 import {renderApp} from "@/tests/render-app";
+import {SKIP_WEEKEND_SETTING_ID} from "@shared/user-setting";
 import {calls, fakeToday, mockFetch, type MockRequest, TEST_USER as USER, userPath} from "@/tests/test-utils";
 
 const renderPage = (path = "/user/reports/daily") => renderApp(path);
@@ -34,6 +35,36 @@ describe("Heute", () => {
         fireEvent.click(screen.getByRole("button", {name: "Nächster Tag"}));
         await waitFor(() => expect(router.state.location.pathname).toBe("/user/reports/daily/2026-10-15"));
         await screen.findByText("An diesem Tag keine Buchungen.");
+    });
+
+    describe("Wochenende überspringen", () => {
+        // Freitag 2026-10-16, Samstag 17, Montag 19
+        const kommen = (bookedAt: string) => ({id: "k", userId: USER.id, type: "kommen", bookedAt, projectId: null});
+        const skipWeekend = (value: string) => ({
+            settings: [],
+            values: [{id: "s", userId: USER.id, settingId: SKIP_WEEKEND_SETTING_ID, value, validFrom: "2026-10-01"}],
+        });
+
+        const clickNext = async (router: ReturnType<typeof renderPage>, expected: string) => {
+            await screen.findByLabelText("Tag wählen");
+            await waitFor(() => expect(screen.queryByText("Laden")).toBeNull());
+            fireEvent.click(screen.getByRole("button", {name: "Nächster Tag"}));
+            await waitFor(() => expect(router.state.location.pathname).toBe(`/user/reports/daily/${expected}`));
+        };
+
+        it("führt ohne eigenen Wert vom Freitag auf den Montag", async () => {
+            await clickNext(renderPage("/user/reports/daily/2026-10-16"), "2026-10-19");
+        });
+
+        it("führt vom Freitag auf einen gebuchten Samstag", async () => {
+            mockFetch({[userPath("time-entries")]: [kommen("2026-10-17T08:00:00.000Z")]});
+            await clickNext(renderPage("/user/reports/daily/2026-10-16"), "2026-10-17");
+        });
+
+        it("führt mit dem Wert „Nein“ vom Freitag auf den Samstag", async () => {
+            mockFetch({[userPath("settings")]: skipWeekend("false")});
+            await clickNext(renderPage("/user/reports/daily/2026-10-16"), "2026-10-17");
+        });
     });
 
     it("zeigt den Tag aus der Adresse", async () => {

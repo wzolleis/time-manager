@@ -1,5 +1,6 @@
 // shared/week.test.ts
 import {describe, expect, it} from "vitest";
+import type {Day} from "./date-schemas";
 import {day, month, year} from "./test-dates";
 import {
     addMonths,
@@ -11,6 +12,7 @@ import {
     monthWeeks,
     parseIsoWeek,
     startOfWeek,
+    stepDay,
     weekDays,
     yearMonths,
 } from "./week";
@@ -159,5 +161,41 @@ describe("isValidMonth", () => {
         expect(isValidMonth("2026-13")).toBe(false);
         expect(isValidMonth("2026-1")).toBe(false);
         expect(isValidMonth("2026-10-01")).toBe(false);
+    });
+});
+
+describe("stepDay", () => {
+    // Freitag 2026-10-16, Samstag 17, Sonntag 18, Montag 19
+    const NONE = new Set<Day>();
+    const next = (d: string, booked = NONE) => stepDay(day(d), 1, true, booked);
+    const previous = (d: string, booked = NONE) => stepDay(day(d), -1, true, booked);
+
+    it("überspringt ein leeres Wochenende in beide Richtungen", () => {
+        expect(next("2026-10-16")).toBe("2026-10-19");
+        expect(next("2026-10-17")).toBe("2026-10-19");
+        expect(next("2026-10-18")).toBe("2026-10-19");
+        expect(next("2026-10-13")).toBe("2026-10-14"); // Dienstag
+        expect(previous("2026-10-19")).toBe("2026-10-16");
+        expect(previous("2026-10-17")).toBe("2026-10-16");
+        expect(previous("2026-10-18")).toBe("2026-10-16");
+    });
+
+    it("bleibt an einem gebuchten Samstag stehen", () => {
+        const saturday = new Set([day("2026-10-17")]);
+        expect(next("2026-10-16", saturday)).toBe("2026-10-17");
+        expect(next("2026-10-17", saturday)).toBe("2026-10-19");
+        expect(previous("2026-10-19", saturday)).toBe("2026-10-17");
+    });
+
+    it("bleibt an einem gebuchten Sonntag stehen", () => {
+        const sunday = new Set([day("2026-10-18")]);
+        expect(next("2026-10-16", sunday)).toBe("2026-10-18");
+        expect(previous("2026-10-19", sunday)).toBe("2026-10-18");
+        expect(previous("2026-10-18", sunday)).toBe("2026-10-16");
+    });
+
+    it("blättert ohne Überspringen genau einen Tag", () => {
+        expect(stepDay(day("2026-10-16"), 1, false, NONE)).toBe("2026-10-17");
+        expect(stepDay(day("2026-10-19"), -1, false, NONE)).toBe("2026-10-18");
     });
 });

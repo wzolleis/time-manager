@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import {beforeEach, describe, expect, it} from "vitest";
 import {fireEvent, screen, waitFor, within} from "@testing-library/react";
-import {SHOW_ACTION_BAR_SETTING_ID, SOLL_SETTING_ID, VACATION_DAYS_SETTING_ID} from "@shared/user-setting";
+import {
+    SHOW_ACTION_BAR_SETTING_ID,
+    SKIP_WEEKEND_SETTING_ID,
+    SOLL_SETTING_ID,
+    VACATION_DAYS_SETTING_ID,
+} from "@shared/user-setting";
 import {renderApp} from "@/tests/render-app";
 import {
     calls,
@@ -42,6 +47,15 @@ const SETTINGS = [
         defaultValue: "true",
         validFromUnit: "immediately",
     },
+    {
+        id: SKIP_WEEKEND_SETTING_ID,
+        name: "Wochenende überspringen",
+        description: "Beim Blättern im Tagesbericht Samstage und Sonntage ohne Buchungen überspringen",
+        type: "boolean",
+        unit: null,
+        defaultValue: "true",
+        validFromUnit: "immediately",
+    },
 ];
 
 const value = (id: string, v: string | null, validFrom: string) => ({
@@ -53,20 +67,19 @@ const value = (id: string, v: string | null, validFrom: string) => ({
 });
 
 // Einstellung ohne Historie: der Server überschreibt den Wert und setzt heute als gültig ab
-const actionBarValue = (v: string | null) => ({
-    ...value("bar", v, "2026-10-14"),
-    settingId: SHOW_ACTION_BAR_SETTING_ID,
-});
+const immediateValue = (settingId: string, v: string | null) => ({...value(settingId, v, "2026-10-14"), settingId});
+const actionBarValue = (v: string | null) => immediateValue(SHOW_ACTION_BAR_SETTING_ID, v);
+const IMMEDIATE = [SHOW_ACTION_BAR_SETTING_ID, SKIP_WEEKEND_SETTING_ID];
 
 function mockApi(values: ReturnType<typeof value>[]) {
     return mockFetch({
         [userPath("settings")]: ({method, body}: MockRequest) => {
             if (method !== "POST") return {settings: SETTINGS, values};
-            if (body.settingId !== SHOW_ACTION_BAR_SETTING_ID) {
+            if (!IMMEDIATE.includes(body.settingId)) {
                 return Response.json(value("neu", "6", "2026-10-15"), {status: 201});
             }
-            const saved = actionBarValue(body.value);
-            values.splice(0, values.length, ...values.filter((v) => v.settingId !== SHOW_ACTION_BAR_SETTING_ID), saved);
+            const saved = immediateValue(body.settingId, body.value);
+            values.splice(0, values.length, ...values.filter((v) => v.settingId !== body.settingId), saved);
             return Response.json(saved, {status: 201});
         },
     });
@@ -256,5 +269,24 @@ describe("Einstellung Action Bar ohne Historie", () => {
 
         await screen.findByText("Default (Ja)");
         expect(postedBody(fetchMock)).toEqual({settingId: SHOW_ACTION_BAR_SETTING_ID, value: null});
+    });
+});
+
+describe("Einstellung Wochenende überspringen", () => {
+    it("zeigt „Ja“ und ändert auf „Nein“", async () => {
+        const fetchMock = mockApi([]);
+        renderPage();
+
+        const row = await findRowOf("Wochenende überspringen");
+        expect(within(row).getByText("Ja")).toBeTruthy();
+        fireEvent.click(within(row).getByRole("button", {name: "Ändern"}));
+        fireEvent.click(await screen.findByLabelText("Wert"));
+        fireEvent.click(await screen.findByRole("option", {name: "Nein"}));
+        fireEvent.click(screen.getByRole("button", {name: "Speichern"}));
+
+        await waitFor(() =>
+            expect(postedBody(fetchMock)).toEqual({settingId: SKIP_WEEKEND_SETTING_ID, value: "false"}),
+        );
+        expect(within(await findRowOf("Nein")).getByText("Wochenende überspringen")).toBeTruthy();
     });
 });

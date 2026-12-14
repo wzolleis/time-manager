@@ -4,7 +4,7 @@ description: Beim Blättern mit den Pfeilen im Tagesbericht werden Samstage und 
 type: change
 changes: today-report, user-settings
 epics: report, einstellungen
-state: open
+state: resolved
 ---
 
 # Wochenende beim Blättern im Tagesbericht überspringen
@@ -72,7 +72,7 @@ erhöht werden.
 | Baustein | Datei | Änderung |
 |----------|-------|----------|
 | Schema | `../../shared/user-setting.ts` | `SKIP_WEEKEND_SETTING_ID` und `DEFAULT_SKIP_WEEKEND = true` |
-| Service | `../../shared/day-range.ts` oder eine neue Datei in `shared/` nach dem Skill `shared-modules` | Reine Funktion, die den vorherigen oder nächsten Tag liefert, mit und ohne Überspringen (Regel 3 bis 5). Welche Tage gebucht sind, bekommt sie als Parameter, z. B. als Funktion `hasEntries(day)`. |
+| Service | `../../shared/day-range.ts` oder eine neue Datei in `shared/` nach dem Skill `shared-modules` | Reine Funktion, die den vorherigen oder nächsten Tag liefert, mit und ohne Überspringen (Regel 3 bis 5). Welche Tage gebucht sind, bekommt sie als Parameter, als Menge der gebuchten Tage (`Set<Day>`). |
 | Service | `../../shared/user-setting-rules.ts` | `checkSettingValue` erlaubt für „Wochenende überspringen“ nur `true`, `false` und „Default“, wie bei „Action Bar“. Der aktuelle Wert kommt aus `booleanSettingOf`. |
 | Backend | `../../netlify/functions/lib/user-settings-store.ts` | Behandelt die Einstellung wie „Action Bar“ (ohne Historie, überschreibt den Wert). Prüfen, ob dort etwas fest auf `SHOW_ACTION_BAR_SETTING_ID` geht und stattdessen `valid_from_unit` gelten muss. |
 | MCP | `../../netlify/functions/lib/mcp-tools/user-settings.ts` | `set_user_setting` kennt „Wochenende überspringen“ (sofort gültig, `true`/`false`) |

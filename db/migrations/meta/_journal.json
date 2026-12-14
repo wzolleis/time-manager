@@ -148,6 +148,13 @@
       "when": 1794524343309,
       "tag": "0020_user_setting_action_bar_name",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1797241845776,
+      "tag": "0021_user_setting_skip_weekend",
+      "breakpoints": true
     }
   ]
 }

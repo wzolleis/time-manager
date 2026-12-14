@@ -463,6 +463,15 @@ wt_step "Action Bar auf den Default zurücksetzen" 201 '"value":null' POST "$SET
   "{\"settingId\":\"$BAR_ID\",\"value\":null}"
 wt_step "Ein zweites Mal gilt schon der Default" 422 "schon der Default" POST "$SET" \
   "{\"settingId\":\"$BAR_ID\",\"value\":null}"
+# Wochenende überspringen hat ebenfalls keine Historie
+SKIP_ID="fb26ccb5-8bec-4099-8670-4250353ff2cb"
+wt_step "'vitest' blättert auch über leere Wochenenden" 201 '"value":"false"' POST "$SET" \
+  "{\"settingId\":\"$SKIP_ID\",\"value\":\"false\"}"
+wt_step "'vitest' sieht den Wert für Wochenende überspringen" 200 '"value":"false"' GET "$SET"
+wt_step "Wochenende überspringen nur true oder false" 422 "true oder false" POST "$SET" \
+  "{\"settingId\":\"$SKIP_ID\",\"value\":\"1\"}"
+wt_step "Wochenende überspringen auf den Default zurücksetzen" 201 '"value":null' POST "$SET" \
+  "{\"settingId\":\"$SKIP_ID\",\"value\":null}"
 wt_step "Soll ohne gültig ab wird abgelehnt" 422 "gültig ab" POST "$SET" "{\"settingId\":\"$SOLL_ID\",\"value\":\"6\"}"
 
 wt_step "'vitest' sieht die eigenen Buchungen" 200 "\"id\":\"$KOMMEN1\"" GET "$ENTRY"
@@ -657,6 +666,10 @@ mcp_step "set_user_setting blendet die Action-Bar aus" "$MCP_TOKEN" '| Action Ba
   '{"name":"Action Bar","value":false}'
 mcp_step "set_user_setting überschreibt Action Bar" "$MCP_TOKEN" '| Action Bar | Ja |' set_user_setting \
   '{"name":"Action Bar","value":true}'
+mcp_step "set_user_setting blättert auch über leere Wochenenden" "$MCP_TOKEN" '| Wochenende überspringen | Nein |' \
+  set_user_setting '{"name":"Wochenende überspringen","value":false}'
+mcp_step "set_user_setting setzt Wochenende überspringen zurück" "$MCP_TOKEN" '| Wochenende überspringen | Default (Ja) |' \
+  set_user_setting '{"name":"Wochenende überspringen","value":null}'
 
 mcp_step "stamp Kommen" "$MCP_TOKEN" '"type":"kommen"' stamp '{"type":"kommen"}'
 STAMP_ID=$(wt_id "$WT_BODY")
