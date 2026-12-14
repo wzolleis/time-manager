@@ -1,6 +1,6 @@
 ---
 name: time-stamp
-description: Beschreibt die Use Cases zur Zeiterfassung. Der User stempelt Kommen und Gehen, ordnet beim Kommen ein Projekt zu, trägt vergessene Buchungen oder einen Zeitraum nach, ändert und löscht sie. Enthält die Regeln für die Abfolge von Kommen und Gehen (Buchungspaar am selben Tag, keine zwei gleichen Buchungen hintereinander).
+description: Beschreibt die Use Cases zur Zeiterfassung. Der User stempelt Kommen und Gehen, ordnet beim Kommen ein Projekt zu, trägt vergessene Buchungen oder einen Zeitraum nach, ändert und löscht sie und fasst die Buchungen eines Tages zu zwei Paaren zusammen. Enthält die Regeln für die Abfolge von Kommen und Gehen (Buchungspaar am selben Tag, keine zwei gleichen Buchungen hintereinander).
 type: story
 epics: zeiterfassung
 state: resolved
@@ -11,7 +11,8 @@ state: resolved
 „Der User stempelt seine Arbeitszeit.“
 
 Der User erfasst, wann er kommt und wann er geht. Beim Kommen kann er die folgende Arbeitszeit einem Projekt
-zuordnen. Vergessene Buchungen trägt er nach, falsche ändert oder löscht er. Die Regeln für die Abfolge
+zuordnen. Vergessene Buchungen trägt er nach, falsche ändert oder löscht er, einen Tag mit vielen kleinen Pausen
+fasst er zusammen. Die Regeln für die Abfolge
 gelten bei jeder dieser Aktionen und werden im Client und auf dem Server geprüft.
 
 Der Use Case ist umgesetzt. Diese Beschreibung hält fest, wie er sich verhält, damit Änderungen daran die
@@ -19,7 +20,7 @@ Regeln nicht verletzen. Wo gestempelt wird und wie die Buchungen angezeigt werde
 `today-report.md`. Code:
 
 - Komponenten `../../src/features/reports/components/` (`stamp-card.tsx`, `time-entry-create-dialog.tsx`,
-  `time-entry-actions.tsx`, `time-entry-delete.tsx`)
+  `time-entry-actions.tsx`, `time-entry-delete.tsx`, `time-entry-merge-dialog.tsx`)
 - Use Cases `../../src/features/reports/use-cases/`
 - Services `../../shared/time-rules.ts`, Schema `../../shared/time-entry.ts`, Function
   `../../netlify/functions/time-entries.ts`, Store `../../netlify/functions/lib/time-entries-store.ts`
@@ -47,6 +48,7 @@ dessen `use-case.md` lesen.
 | Der User trägt einen Zeitraum nach.       | `useAddTimeEntryDay` | `TimeEntryCreateDialog`     |
 | Der User ändert eine Buchung.              | `useChangeTimeEntry` | `EntryActions`              |
 | Der User löscht eine Buchung.              | `useDeleteTimeEntry` | `TimeEntryDelete`           |
+| Der User fasst die Buchungen eines Tages zusammen. | `useMergeTimeEntryDay` | `TimeEntryMergeDialog` |
 
 ### Stempeln
 
@@ -109,6 +111,32 @@ egal an welchem Tag, auch heute. Er soll seine Daten bewusst frei korrigieren k�
 ist, dass die Abfolge danach noch stimmt. Eine Option, die die Abfolge verletzen würde, ist gesperrt und der
 Grund wird angezeigt.
 
+### Zusammenfassen
+
+Hat ein Tag mehr als zwei Buchungspaare (ein offenes Kommen zählt mit, `canMergeDay`), zeigt der Tagesbericht neben
+„Buchung nachtragen“ die Aktion „Zusammenfassen“. Sie macht aus den Buchungen des Tages zwei Buchungspaare mit einer
+Pause dazwischen. So wird ein Tag mit vielen kurzen Unterbrechungen lesbar, und die Pausenregeln sind auf einen
+Blick erfüllt. Der Dialog zeigt die Paare vorher und nachher, Arbeitszeit, Pause und die Hinweise unten. Erst nach
+„Zusammenfassen“ wird gespeichert. Rückgängig machen gibt es nicht, die Vorschau ersetzt es.
+
+Der Server berechnet die neuen Buchungen selbst (`planMergeDay`), löscht die des Tages und legt die vier neuen in
+einer Transaktion an (`mergeDay`). API: `POST /api/users/:userId/time-entries` mit `{"mergeDay": "JJJJ-MM-TT"}`,
+Antwort die neuen Buchungen. Die neuen Buchungen stehen sofort im Bericht (Optimistic Write).
+
+- **Arbeitszeit bleibt, höchstens 10 h.** Berichte, Soll und Überstunden ändern sich nicht. Über 10 h wird der Rest
+  am Ende des zweiten Paares verworfen, wie beim Nachtragen. Der Dialog nennt die verworfene Zeit.
+- **Beginn bleibt.** Das erste Kommen bleibt, wie es ist.
+- **Ende bleibt, wenn die Pause reicht.** Die Pause zwischen den Paaren ist die Summe aller Pausen des Tages.
+  Ist sie kürzer als die Pflichtpause (`breakMinutes`), wird sie auf die Pflichtpause verlängert und das Ende rückt
+  nach hinten. Der Dialog nennt die Verlängerung und das neue Ende.
+- **Lage der Pause.** Dort, wo heute die längste Pause beginnt (bei gleich langen die erste), damit z. B. die
+  Mittagspause an ihrer Stelle bleibt. Wäre ein Paar dadurch länger als 6 h, wird die Pause verschoben.
+- **Gesperrt** mit Grund (`checkMergeDay`): bei offenem Kommen, wenn das Ende auf den nächsten Tag fiele (Regel 3)
+  und wenn die Kommen verschiedene Projekte haben, denn die Zuordnung der Arbeitszeit ginge verloren. Ein Kommen
+  ohne Projekt zählt dabei wie ein eigenes Projekt. Bei einem gemeinsamen Projekt bekommen beide neuen Kommen es.
+- Zusammengefasst wird immer ein ganzer Tag. Dasselbe kann ein Agent mit dem MCP-Tool `merge_time_entry_day`, mit
+  `preview: true` zuerst als Vorschau (`../boundaries/mcp-enable.md`).
+
 ## Daten
 
 | Feld        | Typ                       | Inhalt                                      |
@@ -168,3 +196,9 @@ Projekt für das ganze Buchungspaar.
 | Aus 08–14, 14:30–16:30, Zeitraum 2:30 h                     | Fehler: mehr als 10 h am Tag                     |
 | Aus 08–09, Zeitraum 8:00 h                                  | 09:01–15:01, 15:31–17:31                         |
 | Kommen 08:00 offen, Zeitraum 2:00 h                         | Fehler: erst das Gehen buchen                    |
+| 08–10, 10:15–12, 12:30–15, 15:10–17 zusammenfassen          | 08:00–11:45, 12:40–17:00, Pause dort, wo die längste begann |
+| 07–09, 09:05–13:30, 13:35–14, 14:30–16 zusammenfassen       | 07:00–13:00, 13:40–16:00, kein Paar über 6 h     |
+| 08–11, 11:05–14, 14:05–17 zusammenfassen                    | 08:00–11:00, 11:30–17:20, Pause verlängert       |
+| 07–12, 12:30–15, 15:15–18 zusammenfassen                    | 07:00–12:00, 12:45–17:45, 15 min verworfen       |
+| 15–20, 20:01–22, 22:01–23:55 zusammenfassen                 | gesperrt: Gehen 00:23 am nächsten Tag (Regel 3)  |
+| Drei Paare mit Projekt A, A, B zusammenfassen               | gesperrt: verschiedene Projekte                  |

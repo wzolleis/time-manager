@@ -1,6 +1,6 @@
 // netlify/functions/lib/mcp-tools/time-entries.ts
-// Tools der Zeiterfassung: stempeln, Buchungen auflisten, Buchungen oder ganze Tage nachtragen, ändern und löschen. Die Regeln
-// prüft lib/time-entries-store.ts wie bei der REST-API (Regel 1).
+// Tools der Zeiterfassung: stempeln, Buchungen auflisten, Buchungen oder ganze Tage nachtragen, einen Tag
+// zusammenfassen, ändern und löschen. Die Regeln prüft lib/time-entries-store.ts wie bei der REST-API (Regel 1).
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {z} from "zod";
 import {formatTime} from "@shared/format";
@@ -8,7 +8,7 @@ import {addDays, localTimeToUtc, startOfLocalDay} from "@shared/day-range";
 import {DaySchema, TimeOfDaySchema} from "@shared/date-schemas";
 import {isSickDay, sickDayMessage} from "@shared/sick-leave-rules";
 import type {TimeEntryUpdate} from "@shared/time-entry";
-import {findMissingGehen, localDay, WORK_DAY_MINUTES, WORK_DAY_START} from "@shared/time-rules";
+import {findMissingGehen, localDay, mergeDayNotices, WORK_DAY_MINUTES, WORK_DAY_START} from "@shared/time-rules";
 import type {SessionUser} from "../session";
 import {
     type Authorize,
@@ -18,12 +18,15 @@ import {
     deleteEntry,
     getEntry,
     listEntries,
+    mergeDay,
+    previewMergeDay,
     type StoredEntry,
 } from "../time-entries-store";
 import {NotFoundError} from "../errors";
 import {loadProjectNames, loadProjects, loadSickLeaves} from "./data";
 import {
     dayShort,
+    minutes,
     EntrySchema,
     entryText,
     entryView,
@@ -273,6 +276,75 @@ export function registerTimeEntryTools(server: McpServer, user: SessionUser): vo
                     .filter(Boolean)
                     .join("\n");
                 return ok(text, {entries, pauseMinutes, sickNotice});
+            }),
+    );
+
+    server.registerTool(
+        "merge_time_entry_day",
+        {
+            title: "Tag zusammenfassen",
+            description:
+                "Fasst die Buchungen eines Tages zu zwei Buchungspaaren mit einer Pause dazwischen zusammen. Beginn " +
+                "und Arbeitszeit bleiben, über 10 h wird der Rest verworfen. Die Pause liegt dort, wo die längste " +
+                "Pause des Tages beginnt, ist mindestens die Pflichtpause (über 6 h 30 min, über 9 h 45 min) und " +
+                "kein Paar ist länger als 6 h. Ist die Pause zu kurz, rückt das Ende nach hinten. Geht nur ab drei " +
+                "Buchungspaaren, ohne offenes Kommen und wenn alle Kommen dasselbe Projekt oder keines haben, sonst " +
+                "scheitert der Aufruf und nichts wird geändert; dann die Meldung dem User zeigen. Die alten " +
+                "Buchungen werden gelöscht, rückgängig machen geht nicht: Erst mit preview: true aufrufen, das " +
+                "Ergebnis dem User zeigen und erst nach seiner Zustimmung ohne preview speichern. day immer als " +
+                "JJJJ-MM-TT: Angaben wie heute, gestern oder 'am Montag' vorher in das Datum umrechnen.",
+            inputSchema: {
+                day: DaySchema.describe("Tag JJJJ-MM-TT"),
+                preview: z.boolean().optional().describe("true: nur berechnen, nichts speichern, Standard false"),
+            },
+            outputSchema: {
+                saved: z.boolean().describe("false bei preview: true"),
+                entries: z
+                    .array(EntrySchema.extend({id: z.string().nullable()}))
+                    .describe("die neuen Buchungen nach Zeit, in der Vorschau ohne id"),
+                workMinutes: z.number().describe("Arbeitszeit danach in Minuten"),
+                pauseMinutes: z.number().describe("Pause zwischen den Paaren in Minuten"),
+                extendedMinutes: z.number().describe("um so viel wurde die Pause verlängert, sonst 0"),
+                discardedMinutes: z.number().describe("so viel Arbeitszeit über 10 h wurde verworfen, sonst 0"),
+                notices: z.array(z.string()).describe("Hinweise wie im Dialog der UI"),
+                sickNotice: z.string().nullable().describe("Hinweis, wenn der Tag ein Krankheitstag ist"),
+            },
+            annotations: {destructiveHint: true},
+        },
+        ({day, preview = false}) =>
+            run(async () => {
+                const names = await loadProjectNames();
+                // In der Vorschau gibt es die Buchungen noch nicht, also auch keine id
+                const preview_ = async () => {
+                    const {plan, projectId} = await previewMergeDay(user.id, day);
+                    const entries = plan.bookings.map((b) => {
+                        const stored = {...b, userId: user.id, projectId: b.type === "kommen" ? projectId : null};
+                        return {...entryView(stored, names), id: null};
+                    });
+                    return {plan, entries};
+                };
+                const save = async () => {
+                    const {plan, entries} = await mergeDay(user.id, day);
+                    return {plan, entries: entries.map((e) => entryView(e, names))};
+                };
+                const {plan, entries} = preview ? await preview_() : await save();
+                const pauseMinutes = minutes(plan.pauseMs);
+                const sickNotice = isSickDay(day, await loadSickLeaves(user.id)) ? sickDayMessage(day) : null;
+                const notices = mergeDayNotices(plan);
+                const verb = preview ? "Vorschau, nichts gespeichert:" : "Zusammengefasst";
+                const text = [`${verb} ${workDayText(entries, pauseMinutes)}.`, ...notices, sickNotice]
+                    .filter(Boolean)
+                    .join("\n");
+                return ok(text, {
+                    saved: !preview,
+                    entries,
+                    workMinutes: minutes(plan.workMs),
+                    pauseMinutes,
+                    extendedMinutes: minutes(plan.extendedMs),
+                    discardedMinutes: minutes(plan.discardedMs),
+                    notices,
+                    sickNotice,
+                });
             }),
     );
 

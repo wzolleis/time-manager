@@ -1,6 +1,7 @@
 import type {QueryClient} from "@tanstack/react-query";
 import {type TimeEntryDto, toBooking} from "@/api/time-entries";
-import {findPartner} from "@shared/time-rules";
+import type {Day} from "@shared/date-schemas";
+import {findPartner, localDay, mergeDayProject, planMergeDay} from "@shared/time-rules";
 import {notifyError} from "@/lib/notify";
 
 // Optimistic Write für Buchungen (Skill performance, features/changes/optimistic-write-time-entries.md):
@@ -33,6 +34,25 @@ export const withChanged = (
 export const withRemoved = (entries: Entries, id: string, pair: boolean): Entries => {
     const partner = pair ? findPartner(entries.map(toBooking), id) : null;
     return entries.filter((e) => e.id !== id && e.id !== partner?.id);
+};
+
+/** Buchungen mit dem zusammengefassten Tag ("JJJJ-MM-TT"), unverändert, wenn er sich nicht zusammenfassen lässt */
+export const withMergedDay = (entries: Entries, day: Day): Entries => {
+    const {plan} = planMergeDay(entries.map(toBooking), day);
+    if (!plan) return entries;
+    const projectId = mergeDayProject(
+        entries.map((e) => ({...toBooking(e), projectId: e.projectId})),
+        day,
+    );
+    const userId = entries[0].userId;
+    const merged = plan.bookings.map((b) => ({
+        id: optimisticId(),
+        userId,
+        type: b.type,
+        bookedAt: b.bookedAt.toISOString(),
+        projectId: b.type === "kommen" ? projectId : null,
+    }));
+    return byTime([...entries.filter((e) => localDay(new Date(e.bookedAt)) !== day), ...merged]);
 };
 
 /**

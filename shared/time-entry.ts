@@ -29,7 +29,11 @@ export const TimeEntryDayCreateSchema = z.object({
     projectId: z.uuid().nullish(),
 });
 
+// Zusammenfassen eines Tages: die neuen Buchungen berechnet der Server (planMergeDay)
+export const TimeEntryMergeDaySchema = z.object({mergeDay: DaySchema});
+
 export type TimeEntry = z.infer<typeof TimeEntrySchema>;
 export type TimeEntryCreate = z.infer<typeof TimeEntryCreateSchema>;
 export type TimeEntryUpdate = z.infer<typeof TimeEntryUpdateSchema>;
 export type TimeEntryDayCreate = z.infer<typeof TimeEntryDayCreateSchema>;
+export type TimeEntryMergeDay = z.infer<typeof TimeEntryMergeDaySchema>;

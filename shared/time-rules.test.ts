@@ -4,7 +4,10 @@ import {
     type Booking,
     breakMinutes,
     buildPeriods,
+    canMergeDay,
+    checkMergeDay,
     checkProject,
+    mergeDayNotices,
     checkSequence,
     checkWorkDay,
     earliestStart,
@@ -13,7 +16,9 @@ import {
     firstBookingDay,
     localDay,
     nextType,
+    planMergeDay,
     planWorkDay,
+    type ProjectBooking,
     suggestedWorkMinutes,
 } from "./time-rules";
 
@@ -472,5 +477,164 @@ describe("checkWorkDay", () => {
         // Am Vortag fehlt das gehen
         const open = [b("1", "kommen", "2026-06-10T06:00:00Z")];
         expect(checkWorkDay(open, day("2026-06-11"), 4 * H, time("08:00"))).not.toBeNull();
+    });
+});
+
+describe("planMergeDay", () => {
+    const pairs = (...periods: [string, string][]) => periods.flatMap(([from, to]) => pair(from, to));
+    const merge = (...periods: [string, string][]) => planMergeDay(pairs(...periods), DAY);
+    const merged = (...periods: [string, string][]) => times(merge(...periods).plan?.bookings ?? []);
+    const MIN = 60_000;
+
+    it("legt die Pause an den Beginn der längsten Pause und behält Beginn und Ende", () => {
+        const {plan} = merge(["08:00", "10:00"], ["10:15", "12:00"], ["12:30", "15:00"], ["15:10", "17:00"]);
+        expect(times(plan!.bookings)).toEqual(["kommen 08:00", "gehen 11:45", "kommen 12:40", "gehen 17:00"]);
+        expect(plan).toMatchObject({
+            workMs: 485 * MIN,
+            pauseMs: 55 * MIN,
+            extendedMs: 0,
+            discardedMs: 0,
+            endShiftMs: 0,
+        });
+    });
+
+    it("verschiebt die Pause, damit kein Paar länger als 6 h ist", () => {
+        expect(merged(["07:00", "09:00"], ["09:05", "13:30"], ["13:35", "14:00"], ["14:30", "16:00"])).toEqual([
+            "kommen 07:00",
+            "gehen 13:00",
+            "kommen 13:40",
+            "gehen 16:00",
+        ]);
+    });
+
+    it("verlängert eine zu kurze Pause auf die Pflichtpause, bei gleich langen Pausen an der ersten", () => {
+        const {plan} = merge(["08:00", "11:00"], ["11:05", "14:00"], ["14:05", "17:00"]);
+        expect(times(plan!.bookings)).toEqual(["kommen 08:00", "gehen 11:00", "kommen 11:30", "gehen 17:20"]);
+        expect(plan).toMatchObject({pauseMs: 30 * MIN, extendedMs: 20 * MIN, endShiftMs: 20 * MIN});
+    });
+
+    it("verlangt bis 6 h keine Pflichtpause", () => {
+        expect(merged(["08:00", "09:00"], ["09:30", "10:00"], ["13:00", "15:00"])).toEqual([
+            "kommen 08:00",
+            "gehen 09:30",
+            "kommen 13:00",
+            "gehen 15:00",
+        ]);
+    });
+
+    it("verwirft Arbeitszeit über 10 h am Ende des zweiten Paares", () => {
+        const {plan} = merge(["07:00", "12:00"], ["12:30", "15:00"], ["15:15", "18:00"]);
+        expect(times(plan!.bookings)).toEqual(["kommen 07:00", "gehen 12:00", "kommen 12:45", "gehen 17:45"]);
+        expect(plan).toMatchObject({workMs: 600 * MIN, discardedMs: 15 * MIN, endShiftMs: -15 * MIN});
+    });
+
+    it("lehnt ein Gehen am nächsten Tag ab", () => {
+        expect(merge(["15:00", "20:00"], ["20:01", "22:00"], ["22:01", "23:55"]).problem).toBe(
+            "Das Gehen (27.10.26, 00:23) muss am selben Tag liegen",
+        );
+    });
+
+    it("lehnt einen Tag mit offenem Kommen ab", () => {
+        const open = [...pairs(["08:00", "10:00"], ["10:15", "12:00"]), b("k", "kommen", "2026-10-26T12:30:00+01:00")];
+        expect(planMergeDay(open, DAY).problem).toBe("Erst das Gehen zum Kommen um 12:30 buchen");
+    });
+
+    it("lässt eine Pause, die genau der Pflichtpause entspricht", () => {
+        expect(merge(["08:00", "11:00"], ["11:15", "14:00"], ["14:15", "16:30"]).plan).toMatchObject({
+            pauseMs: 30 * MIN,
+            extendedMs: 0,
+        });
+    });
+
+    it("erlaubt ein Paar von genau 6 h, teilt bei 6:01 h", () => {
+        expect(merged(["08:00", "12:00"], ["12:01", "14:01"], ["14:31", "16:00"])).toEqual([
+            "kommen 08:00",
+            "gehen 14:00",
+            "kommen 14:31",
+            "gehen 16:00",
+        ]);
+        expect(merged(["08:00", "12:00"], ["12:01", "14:02"], ["14:32", "16:01"])).toEqual([
+            "kommen 08:00",
+            "gehen 14:00",
+            "kommen 14:31",
+            "gehen 16:01",
+        ]);
+    });
+
+    it("verwirft bei genau 10 h nichts, bei 10:01 h eine Minute", () => {
+        expect(merge(["07:00", "12:00"], ["12:30", "15:00"], ["15:15", "17:45"]).plan?.discardedMs).toBe(0);
+        expect(merge(["07:00", "12:00"], ["12:30", "15:00"], ["15:15", "17:46"]).plan?.discardedMs).toBe(MIN);
+    });
+
+    it("behält die Arbeitszeit auch bei Buchungen mit Sekunden", () => {
+        const withSeconds = [
+            b("k1", "kommen", "2026-10-26T08:00:30+01:00"),
+            b("g1", "gehen", "2026-10-26T10:00:00+01:00"),
+            b("k2", "kommen", "2026-10-26T10:30:15+01:00"),
+            b("g2", "gehen", "2026-10-26T12:00:00+01:00"),
+            b("k3", "kommen", "2026-10-26T12:10:00+01:00"),
+            b("g3", "gehen", "2026-10-26T13:00:45+01:00"),
+        ];
+        const {plan} = planMergeDay(withSeconds, DAY);
+        const work = buildPeriods(plan!.bookings).work.reduce((s, p) => s + p.to!.getTime() - p.from.getTime(), 0);
+        expect(work).toBe(plan!.workMs);
+        expect(plan!.workMs).toBe((4 * 60 + 20) * MIN);
+        expect(plan!.bookings[0].bookedAt).toEqual(new Date("2026-10-26T08:00:30+01:00"));
+        expect(plan!.bookings[3].bookedAt).toEqual(new Date("2026-10-26T13:00:45+01:00"));
+    });
+});
+
+describe("checkMergeDay", () => {
+    const withProject = (bookings: Booking[], ...projects: (string | null)[]): ProjectBooking[] => {
+        let k = 0;
+        return bookings.map((e) => ({...e, projectId: e.type === "kommen" ? projects[k++] : null}));
+    };
+    const threePairs = [...pair("08:00", "10:00"), ...pair("10:15", "12:00"), ...pair("12:30", "15:00")];
+
+    it("bietet das Zusammenfassen erst ab drei Buchungspaaren an", () => {
+        expect(canMergeDay(workday, day("2026-06-10"))).toBe(false);
+        expect(canMergeDay(threePairs, DAY)).toBe(true);
+        expect(checkMergeDay(withProject(workday), day("2026-06-10"))).toBe(
+            "Zusammenfassen geht erst ab drei Buchungspaaren am Tag",
+        );
+    });
+
+    it("akzeptiert dasselbe Projekt oder keines", () => {
+        expect(checkMergeDay(withProject(threePairs, "A", "A", "A"), DAY)).toBeNull();
+        expect(checkMergeDay(withProject(threePairs, null, null, null), DAY)).toBeNull();
+    });
+
+    it("lehnt verschiedene Projekte ab, auch ein Kommen ohne Projekt", () => {
+        const message = "Die Buchungen haben verschiedene Projekte, die Zuordnung ginge verloren";
+        expect(checkMergeDay(withProject(threePairs, "A", "A", "B"), DAY)).toBe(message);
+        expect(checkMergeDay(withProject(threePairs, "A", "A", null), DAY)).toBe(message);
+    });
+});
+
+describe("mergeDayNotices", () => {
+    const notices = (...periods: [string, string][]) =>
+        mergeDayNotices(
+            planMergeDay(
+                periods.flatMap(([from, to]) => pair(from, to)),
+                DAY,
+            ).plan!,
+        );
+
+    it("gibt keinen Hinweis, wenn Pause und Ende bleiben", () => {
+        expect(notices(["08:00", "10:00"], ["10:15", "12:00"], ["12:30", "15:00"])).toEqual([]);
+    });
+
+    it("nennt die verlängerte Pause und das spätere Ende", () => {
+        expect(notices(["08:00", "11:00"], ["11:05", "14:00"], ["14:05", "17:00"])).toEqual([
+            "Pause auf 30 Min verlängert.",
+            "Ende verschiebt sich um 20 Min auf 17:20 Uhr.",
+        ]);
+    });
+
+    it("nennt die verworfene Arbeitszeit und das frühere Ende", () => {
+        expect(notices(["07:00", "12:00"], ["12:30", "15:00"], ["15:15", "18:00"])).toEqual([
+            "15 Min verworfen, mehr als 10 Std Arbeitszeit.",
+            "Ende rückt um 15 Min vor auf 17:45 Uhr.",
+        ]);
     });
 });

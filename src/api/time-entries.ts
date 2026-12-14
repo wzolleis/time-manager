@@ -1,5 +1,6 @@
 import {request} from "./http";
 import type {TimeEntry, TimeEntryCreate, TimeEntryDayCreate, TimeEntryUpdate} from "@shared/time-entry";
+import type {Day} from "@shared/date-schemas";
 import type {Booking} from "@shared/time-rules";
 
 // Über JSON kommt bookedAt als ISO-String an, nicht als Date
@@ -24,6 +25,13 @@ export const createTimeEntryDay = (userId: string, data: TimeEntryDayCreate) =>
     request<TimeEntryDto[]>(path(userId), {
         method: "POST",
         body: JSON.stringify(data),
+    });
+
+// Die Buchungen eines Tages zu zwei Paaren zusammenfassen: der Server berechnet sie, Antwort die neuen Buchungen
+export const mergeTimeEntryDay = (userId: string, day: Day) =>
+    request<TimeEntryDto[]>(path(userId), {
+        method: "POST",
+        body: JSON.stringify({mergeDay: day}),
     });
 
 export const updateTimeEntry = (userId: string, id: string, data: TimeEntryUpdate) =>

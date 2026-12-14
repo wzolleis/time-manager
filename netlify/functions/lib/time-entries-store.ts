@@ -7,7 +7,20 @@ import {and, asc, eq, gte, inArray, lt} from "drizzle-orm";
 import {db} from "./db";
 import {timeEntries, timeEntryProjects} from "../../../db/schema";
 import type {TimeEntryCreate, TimeEntryDayCreate, TimeEntryUpdate} from "@shared/time-entry";
-import {type Booking, checkProject, checkSequence, checkWorkDay, findPartner, planWorkDay} from "@shared/time-rules";
+import type {Day} from "@shared/date-schemas";
+import {
+    type Booking,
+    checkMergeDay,
+    checkProject,
+    checkSequence,
+    checkWorkDay,
+    findPartner,
+    localDay,
+    type MergeDayPlan,
+    mergeDayProject,
+    planMergeDay,
+    planWorkDay,
+} from "@shared/time-rules";
 import {RuleError} from "./rule-error";
 import {NotFoundError} from "./errors";
 
@@ -120,6 +133,54 @@ export async function createDay(
     });
     const entries = await selectEntries(db).where(inArray(timeEntries.id, ids)).orderBy(asc(timeEntries.bookedAt));
     return {entries, pauseMinutes};
+}
+
+// Die Buchungen eines Users mit Projekt, die Projekte braucht checkMergeDay
+const entriesOf = (ex: Executor, userId: string) => selectEntries(ex).where(eq(timeEntries.userId, userId));
+
+// Der Plan zum Zusammenfassen des Tages, bei einer verletzten Regel RuleError
+function planOrThrow(existing: StoredEntry[], day: Day): MergeDayPlan {
+    const problem = checkMergeDay(existing, day);
+    if (problem) throw new RuleError(problem);
+    return planMergeDay(existing, day).plan!;
+}
+
+/**
+ * Die neuen Buchungen eines Tages wie bei mergeDay, ohne zu speichern (RuleError, wenn es nicht geht).
+ * projectId: das Projekt beider neuer Kommen.
+ */
+export async function previewMergeDay(
+    userId: string,
+    day: Day,
+): Promise<{plan: MergeDayPlan; projectId: string | null}> {
+    const existing = await entriesOf(db, userId);
+    return {plan: planOrThrow(existing, day), projectId: mergeDayProject(existing, day)};
+}
+
+/**
+ * Fasst die Buchungen eines Tages zu zwei Buchungspaaren zusammen, alles oder nichts (RuleError). Die neuen
+ * Buchungen werden in der Transaktion aus den gesperrten Buchungen berechnet, beide Kommen bekommen das Projekt.
+ */
+export async function mergeDay(userId: string, day: Day): Promise<{entries: StoredEntry[]; plan: MergeDayPlan}> {
+    const ids: string[] = [];
+    const plan = await db.transaction(async (tx) => {
+        // Wie lockBookings, aber mit den Projekten: verschiedene Projekte am Tag sperren das Zusammenfassen
+        const existing = await entriesOf(tx, userId).for("update");
+        const planned = planOrThrow(existing, day);
+        const projectId = mergeDayProject(existing, day);
+
+        const old = existing.filter((e) => localDay(e.bookedAt) === day).map((e) => e.id);
+        await tx.delete(timeEntries).where(inArray(timeEntries.id, old));
+        const added = planned.bookings.map((b) => ({...b, id: randomUUID()}));
+        ids.push(...added.map((b) => b.id));
+        await tx.insert(timeEntries).values(added.map((b) => ({...b, userId})));
+        for (const b of added) {
+            if (b.type === "kommen" && projectId) await setProject(tx, b.id, projectId);
+        }
+        return planned;
+    });
+    const entries = await selectEntries(db).where(inArray(timeEntries.id, ids)).orderBy(asc(timeEntries.bookedAt));
+    return {entries, plan};
 }
 
 /** Ändert Zeit und/oder Projekt einer Buchung, der Typ bleibt */

@@ -4,7 +4,7 @@ description: Gibt es an einem Tag mehr als zwei Buchungspaare, fasst der User si
 type: change
 changes: time-stamp
 epics: zeiterfassung
-state: open
+state: resolved
 ---
 
 # Buchungen eines Tages zusammenfassen

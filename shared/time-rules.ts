@@ -1,6 +1,7 @@
 // shared/time-rules.ts
 import type {Day, TimeOfDay} from "./date-schemas";
 import {localTimeToUtc, TZ} from "./day-range";
+import {formatDuration, formatTime, type TimeFormat} from "./format";
 
 export type Booking = {
     id: string;
@@ -220,4 +221,112 @@ export function checkWorkDay(existing: Booking[], day: Day, workMinutes: number,
     if (workMinutes <= 0) return "Die Arbeitszeit muss größer als 0 sein";
     const {plan, problem} = planPeriod(existing, day, workMinutes, start);
     return problem ?? checkSequence([...existing, ...plan.bookings]);
+}
+
+// Zusammenfassen eines Tages, beschrieben im Abschnitt „Zusammenfassen“ von features/use-case/time-stamp.md
+
+/** Eine Buchung mit dem Projekt ihres Paares (nur beim kommen, null: kein Projekt) */
+export type ProjectBooking = Booking & {projectId: string | null};
+
+/** Die zwei neuen Buchungspaare eines Tages und die Werte für die Hinweise im Dialog, alle Dauern in ms */
+export type MergeDayPlan = {
+    bookings: Booking[]; // kommen, gehen, kommen, gehen
+    workMs: number; // Arbeitszeit danach, höchstens 10 h
+    pauseMs: number; // die Pause zwischen den Paaren
+    extendedMs: number; // um so viel wurde die Pause auf die Pflichtpause verlängert, 0: nicht verlängert
+    discardedMs: number; // so viel Arbeitszeit über 10 h wurde verworfen
+    endShiftMs: number; // um so viel verschiebt sich das letzte Gehen, positiv: später
+};
+
+export type MergeDay = {plan: MergeDayPlan; problem: null} | {plan: null; problem: string};
+
+const MERGE_MIN_PAIRS = 3;
+
+/**
+ * Die zwei neuen Buchungspaare des Tages ("JJJJ-MM-TT"), sonst ein Problem. Beginn und Arbeitszeit bleiben, über 10 h
+ * wird der Rest am Ende verworfen. Die Pause liegt in einem Stück dort, wo die längste Pause beginnt, ist mindestens
+ * die Pflichtpause und wird verschoben, wenn ein Paar sonst länger als 6 h wäre. Das letzte Gehen bleibt am selben Tag.
+ */
+export function planMergeDay(existing: Booking[], day: Day): MergeDay {
+    const fail = (problem: string): MergeDay => ({plan: null, problem});
+    const dayEntries = sorted(existing).filter((e) => localDay(e.bookedAt) === day);
+    const first = dayEntries[0];
+    const last = dayEntries.at(-1);
+    if (!first || !last) return fail("An diesem Tag gibt es keine Buchungen");
+    if (last.type === "kommen") return fail(`Erst das Gehen zum Kommen um ${formatClock(last.bookedAt)} buchen`);
+
+    const {work, breaks} = buildPeriods(dayEntries);
+    const start = first.bookedAt.getTime();
+    const end = last.bookedAt.getTime();
+    const totalWork = minutesOf(work) * MINUTE;
+    const workMs = Math.min(totalWork, MAX_WORK_MINUTES * MINUTE);
+    const totalPause = end - start - totalWork;
+    const requiredPause = breakMinutes(workMs / MINUTE) * MINUTE;
+    const pauseMs = Math.max(totalPause, requiredPause);
+
+    // Die Pause liegt, wo die längste Pause beginnt (bei gleich langen die erste), aber kein Paar über 6 h
+    const longest = breaks.reduce((a, p) => (minutesOf([p]) > minutesOf([a]) ? p : a), breaks[0]);
+    const before = longest ? minutesOf(work.filter((p) => p.from < longest.from)) * MINUTE : workMs;
+    const maxPair = BREAK_AFTER_MINUTES * MINUTE;
+    const firstMs = Math.min(Math.max(before, workMs - maxPair), maxPair, workMs);
+
+    const at = (ms: number) => new Date(start + ms);
+    const bookings: Booking[] = [
+        {id: "neu-1", type: "kommen", bookedAt: at(0)},
+        {id: "neu-2", type: "gehen", bookedAt: at(firstMs)},
+        {id: "neu-3", type: "kommen", bookedAt: at(firstMs + pauseMs)},
+        {id: "neu-4", type: "gehen", bookedAt: at(workMs + pauseMs)},
+    ];
+    const newEnd = bookings[3].bookedAt;
+    if (localDay(newEnd) !== day) return fail(`Das Gehen (${timeFormat.format(newEnd)}) muss am selben Tag liegen`);
+
+    return {
+        plan: {
+            bookings,
+            workMs,
+            pauseMs,
+            extendedMs: pauseMs - totalPause,
+            discardedMs: totalWork - workMs,
+            endShiftMs: newEnd.getTime() - end,
+        },
+        problem: null,
+    };
+}
+
+/** Die Hinweise zu einem Plan für Dialog und MCP-Tool: verlängerte Pause, verworfene Arbeitszeit, neues Ende */
+export function mergeDayNotices(plan: MergeDayPlan, format: TimeFormat = "minutes"): string[] {
+    const duration = (ms: number) => formatDuration(ms, format);
+    const end = formatTime(plan.bookings[plan.bookings.length - 1].bookedAt);
+    const notices: string[] = [];
+    if (plan.extendedMs > 0) notices.push(`Pause auf ${duration(plan.pauseMs)} verlängert.`);
+    if (plan.discardedMs > 0) notices.push(`${duration(plan.discardedMs)} verworfen, mehr als 10 Std Arbeitszeit.`);
+    if (plan.endShiftMs > 0) notices.push(`Ende verschiebt sich um ${duration(plan.endShiftMs)} auf ${end} Uhr.`);
+    if (plan.endShiftMs < 0) notices.push(`Ende rückt um ${duration(-plan.endShiftMs)} vor auf ${end} Uhr.`);
+    return notices;
+}
+
+/** Wird der Tag ("JJJJ-MM-TT") zum Zusammenfassen angeboten? Erst ab drei Buchungspaaren (ein offenes Kommen zählt). */
+export const canMergeDay = (existing: Booking[], day: Day): boolean =>
+    existing.filter((e) => e.type === "kommen" && localDay(e.bookedAt) === day).length >= MERGE_MIN_PAIRS;
+
+/** Das Projekt beider neuer Kommen: das gemeinsame Projekt aller Kommen des Tages (null: keines) */
+export const mergeDayProject = (existing: ProjectBooking[], day: Day): string | null =>
+    existing.find((e) => e.type === "kommen" && localDay(e.bookedAt) === day)?.projectId ?? null;
+
+/**
+ * null = der Tag ("JJJJ-MM-TT") lässt sich zusammenfassen, sonst eine Fehlermeldung. Zusätzlich zu planMergeDay:
+ * mindestens drei Buchungspaare, ein gemeinsames Projekt (oder keines) aller Kommen und eine gültige Abfolge danach.
+ */
+export function checkMergeDay(existing: ProjectBooking[], day: Day): string | null {
+    if (!canMergeDay(existing, day)) return "Zusammenfassen geht erst ab drei Buchungspaaren am Tag";
+    const merged = planMergeDay(existing, day);
+    if (!merged.plan) return merged.problem;
+
+    const projects = new Set(
+        existing.filter((e) => e.type === "kommen" && localDay(e.bookedAt) === day).map((e) => e.projectId),
+    );
+    if (projects.size > 1) return "Die Buchungen haben verschiedene Projekte, die Zuordnung ginge verloren";
+
+    const others = existing.filter((e) => localDay(e.bookedAt) !== day);
+    return checkSequence([...others, ...merged.plan.bookings]);
 }

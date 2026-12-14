@@ -10,6 +10,7 @@ import {formatDate, formatDuration, formatTime, dayKindLabel} from "@shared/form
 import {addDays} from "@shared/day-range";
 import {EntryActions} from "@features/reports/components/time-entry-actions";
 import {TimeEntryCreateDialog} from "@features/reports/components/time-entry-create-dialog";
+import {TimeEntryMergeDialog} from "@features/reports/components/time-entry-merge-dialog";
 import {StampCard} from "@features/reports/components/stamp-card";
 import {type DailyReportRow, useShowDailyReport} from "@features/reports/use-cases/use-show-daily-report";
 import {Muted} from "@/components/text/muted";
@@ -92,6 +93,7 @@ export function ReportDailyEdit({day}: {day: Day}) {
                 }
             >
                 <TimeEntryCreateDialog defaultDay={day} defaultType={report.next} label="Buchung nachtragen" />
+                <TimeEntryMergeDialog day={day} rows={report.rows} />
             </PeriodNav>
 
             <MetricGrid columns={4}>
