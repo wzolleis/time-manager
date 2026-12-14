@@ -4,6 +4,7 @@ import {day} from "./test-dates";
 import {targetMs} from "./target-hours";
 import {
     SHOW_ACTION_BAR_SETTING_ID,
+    SKIP_WEEKEND_SETTING_ID,
     SOLL_SETTING_ID,
     type UserSetting,
     type UserSettingsData,
@@ -311,6 +312,10 @@ describe("Einstellung ohne Historie (Action Bar)", () => {
         it("ohne Daten und ohne eigenen Wert gilt der Default true", () => {
             expect(booleanSettingOf(undefined, SHOW_ACTION_BAR_SETTING_ID)).toBe(true);
             expect(booleanSettingOf(data(undefined), SHOW_ACTION_BAR_SETTING_ID)).toBe(true);
+        });
+
+        it("„Wochenende überspringen“ gilt, solange die Einstellungen nicht geladen sind", () => {
+            expect(booleanSettingOf(undefined, SKIP_WEEKEND_SETTING_ID)).toBe(true);
         });
 
         it("mit eigenem Wert gilt dieser, nach „Default“ wieder der Default", () => {

@@ -5,9 +5,11 @@ import {formatDay} from "./format";
 import {addDays, isValidDay} from "./day-range";
 import {
     DEFAULT_SHOW_ACTION_BAR,
+    DEFAULT_SKIP_WEEKEND,
     DEFAULT_SOLL_HOURS,
     DEFAULT_VACATION_DAYS,
     SHOW_ACTION_BAR_SETTING_ID,
+    SKIP_WEEKEND_SETTING_ID,
     SOLL_SETTING_ID,
     type UserSetting,
     type UserSettingsData,
@@ -34,7 +36,10 @@ const FALLBACK: Record<string, number> = {
     [VACATION_DAYS_SETTING_ID]: DEFAULT_VACATION_DAYS,
 };
 
-const BOOLEAN_FALLBACK: Record<string, boolean> = {[SHOW_ACTION_BAR_SETTING_ID]: DEFAULT_SHOW_ACTION_BAR};
+const BOOLEAN_FALLBACK: Record<string, boolean> = {
+    [SHOW_ACTION_BAR_SETTING_ID]: DEFAULT_SHOW_ACTION_BAR,
+    [SKIP_WEEKEND_SETTING_ID]: DEFAULT_SKIP_WEEKEND,
+};
 
 /** Die Einstellung hat keine Historie: ein eigener Wert je User, er gilt sofort und wird überschrieben */
 export const isImmediate = (setting: Pick<UserSetting, "validFromUnit">) => setting.validFromUnit === "immediately";

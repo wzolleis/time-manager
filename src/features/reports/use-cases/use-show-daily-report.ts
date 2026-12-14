@@ -1,12 +1,16 @@
 import {useMemo} from "react";
 import type {Day} from "@shared/date-schemas";
 import {useProjects} from "@/views/projects";
+import {useUserSettings} from "@/views/user-settings";
 import {localDayRange} from "@shared/day-range";
 import {holidayOn} from "@shared/holiday-rules";
 import {isSickDay} from "@shared/sick-leave-rules";
 import {dayKind, targetMs} from "@shared/target-hours";
 import {dayDiffMs, dayTotals} from "@shared/time-report";
 import {firstBookingDay, localDay, nextType} from "@shared/time-rules";
+import {SKIP_WEEKEND_SETTING_ID} from "@shared/user-setting";
+import {booleanSettingOf} from "@shared/user-setting-rules";
+import {stepDay} from "@shared/week";
 import type {EntryRow} from "@features/reports/time-entry-row";
 import {useReportData} from "@features/reports/use-report-data";
 
@@ -17,6 +21,7 @@ export function useShowDailyReport(day: Day) {
     const {currentUser, now, today, entries, bookings, vacations, holidays, sickLeaves, soll, isPending, error, retry} =
         useReportData();
     const projects = useProjects();
+    const settings = useUserSettings(currentUser?.id);
 
     const range = useMemo(() => localDayRange(day), [day]);
 
@@ -43,12 +48,20 @@ export function useShowDailyReport(day: Day) {
         };
     }, [entries, bookings, projects.data, sickLeaves, range, now]);
 
+    // Tage zum Blättern: leere Samstage und Sonntage überspringen, wenn die Einstellung gilt (auch als Default)
+    const skipWeekend = booleanSettingOf(settings.data, SKIP_WEEKEND_SETTING_ID);
+    const bookedDays = useMemo(() => new Set(entries.map((e) => localDay(new Date(e.bookedAt)))), [entries]);
+    const previousDay = stepDay(day, -1, skipWeekend, bookedDays);
+    const nextDay = stepDay(day, 1, skipWeekend, bookedDays);
+
     const target = targetMs(day, vacations, holidays, sickLeaves, report.trackingStart, soll);
 
     return {
         currentUser,
         today,
         range,
+        previousDay,
+        nextDay,
         rows: report.rows,
         totals: report.totals,
         next: report.next,

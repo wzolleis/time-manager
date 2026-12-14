@@ -1,6 +1,6 @@
 ---
 name: user-settings
-description: Der User passt das Verhalten der Anwendung mit seinen Einstellungen an (Soll pro Tag, Urlaubstage pro Jahr, Action-Bar anzeigen). Jeder Wert gilt ab einem Tag, ältere Werte gelten für die Vergangenheit weiter. Einstellungen ohne Historie gelten sofort.
+description: Der User passt das Verhalten der Anwendung mit seinen Einstellungen an (Soll pro Tag, Urlaubstage pro Jahr, Action-Bar anzeigen, Wochenende im Tagesbericht überspringen). Jeder Wert gilt ab einem Tag, ältere Werte gelten für die Vergangenheit weiter. Einstellungen ohne Historie gelten sofort.
 type: story
 epics: zeiterfassung, einstellungen
 state: resolved
@@ -39,6 +39,7 @@ Alle Tabellen haben rechts die Aktionen der Zeile.
 | Soll        | number | hour    | 8       | ein Tag          | ganze Zahl 1–10   | Die Anzahl der Stunden, die pro Tag gearbeitet wird. Das heißt auch Soll.   |
 | Urlaubstage | number | day     | 30      | 1. Januar        | ganze Zahl ≥ 0    | Die Anzahl der Urlaubstage pro Jahr                                          |
 | Action Bar | boolean | –   | true    | sofort           | `true`, `false`   | Zeige die Action-Bar an (`action-bar.md`)                                    |
+| Wochenende überspringen | boolean | – | true | sofort        | `true`, `false`   | Beim Blättern im Tagesbericht Samstage und Sonntage ohne Buchungen überspringen (`today-report.md`) |
 
 Hat der User keine eigenen Werte eingetragen, wird der Default angezeigt. Der Default hat kein „gültig ab“, er gilt ab dem ersten Eintrag in der Zeiterfassung.
 
@@ -48,7 +49,7 @@ bleibt stehen und gilt bis zum Tag vor dem neuen „gültig ab“ weiter.
 
 ## Einstellungen ohne Historie
 
-Manche Einstellungen betreffen nur die Oberfläche von jetzt an, keine Berechnung, z. B. `Action Bar`. Sie
+Manche Einstellungen betreffen nur die Oberfläche von jetzt an, keine Berechnung, z. B. `Action Bar` und `Wochenende überspringen`. Sie
 haben keine Historie (`valid_from_unit = immediately`): Ein neuer Wert gilt sofort und ersetzt den bisherigen.
 
 - Pro User höchstens ein eigener Wert. `valid_from` ist der Tag der letzten Änderung, er wird nicht angezeigt.
@@ -138,7 +139,7 @@ Der Agent kann die Einstellungen über MCP-Tools nutzen, mit denselben Regeln wi
 | Tool                   | Inhalt                                                                  |
 |------------------------|-------------------------------------------------------------------------|
 | `list_user_settings`   | alle Einstellungen mit ihren Werten, „gültig ab“ und Status            |
-| `set_user_setting`     | neuen Wert mit „gültig ab“ eintragen (Name der Einstellung, Wert, Tag); Wert `null`: „Default“. Bei Einstellungen ohne Historie ohne Tag, Wert bei `Action Bar` `true` oder `false` |
+| `set_user_setting`     | neuen Wert mit „gültig ab“ eintragen (Name der Einstellung, Wert, Tag); Wert `null`: „Default“. Bei Einstellungen ohne Historie ohne Tag, Wert bei `Action Bar` und `Wochenende überspringen` `true` oder `false` |
 | `change_user_setting`  | geplanten Wert ändern (Regel 7), auch auf `null`                        |
 | `delete_user_setting`  | geplanten Wert löschen (Regel 7)                                        |
 
