@@ -90,7 +90,10 @@ Eigene Komponenten auf Basis von shadcn. Dateien in `../../src/components/ui/` w
   dazu die Aktionen ohne Seite. Dort auch die Standard-Auswahl und welche Aktionen der User sehen darf.
 - **Auswahl:** `../../src/lib/action-bar-selection.ts` speichert die IDs (`createUserStorage` aus
   `../../src/lib/user-storage.ts`, wie die Industriezeit) und teilt sie nach der Breite auf Leiste und Menü auf.
-- **Leiste:** `../../src/application/layout/action-bar.tsx` mit `ActionBarContainer` (Einstellung, Platz unten) und
+- **Icons:** die Aktionen ohne Seite in `ACTION_ICONS` (`../../src/application/navigation/action-icons.ts`), die
+  Seiten in `NAVIGATION_ITEMS`. Leiste, Avatar-Menü und Dashboard nehmen sie von dort.
+- **Leiste:** `BottomBar` (`../../src/components/page/bottom-bar.tsx`), aktive Buttons hinterlegt `IconButton` und
+  `IconLink` mit `showActive`. `../../src/application/layout/action-bar.tsx` mit `ActionBarContainer` (Einstellung, Platz unten) und
   `action-bar-entry.tsx` (eine Aktion als Button oder Menüeintrag). Stempeln fragt mit `StampConfirmDialog`
   (`../../src/features/reports/components/`) nach.
 - **Einrichten:** Use Case `useConfigureActionBar` und Komponente `action-bar-settings.tsx` in

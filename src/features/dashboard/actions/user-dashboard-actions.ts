@@ -1,5 +1,6 @@
-import {CalendarClock, CalendarDays, LogOut, Settings} from "lucide-react";
 import type {ConfirmAction, DashboardAction} from "@/components/dashboard-action/types";
+import {ACTION_ICONS} from "@/application/navigation/action-icons";
+import {findNavigationItem} from "@/application/navigation/nav-utils";
 
 export const LOGOUT_ACTION_ID = "logout";
 
@@ -10,7 +11,7 @@ export const LOGOUT_ACTION: ConfirmAction = {
     title: "Abmelden",
     description: "Beendet deine Sitzung auf diesem Gerät",
     label: "Abmelden",
-    icon: LogOut,
+    icon: ACTION_ICONS.logout,
     confirmTitle: "Abmelden?",
     confirmText: "Du wirst auf diesem Gerät abgemeldet.",
     confirmLabel: "Abmelden",
@@ -25,7 +26,7 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Heute",
         description: "Stempeln und deine Buchungen von heute",
         label: "Zum Tagesbericht",
-        icon: CalendarClock,
+        icon: findNavigationItem("reports-daily").icon,
         to: "/user/reports/daily",
     },
     {
@@ -34,7 +35,7 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Woche",
         description: "Deine Arbeitszeit in dieser Woche",
         label: "Zum Wochenbericht",
-        icon: CalendarDays,
+        icon: findNavigationItem("reports-weekly").icon,
         to: "/user/reports/weekly",
     },
     {
@@ -43,7 +44,7 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Einstellungen",
         description: "Soll pro Tag und Urlaubstage pro Jahr",
         label: "Zu den Einstellungen",
-        icon: Settings,
+        icon: findNavigationItem("user-settings").icon,
         to: "/user/settings",
     },
     LOGOUT_ACTION,

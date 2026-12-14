@@ -10,7 +10,10 @@ Lade zuerst den Skill `ui-styling`. Hier steht nur, was im time-manager zusätzl
 ## Bausteine, die vor einer neuen Komponente geprüft werden
 
 - Buttons: `src/components/buttons/action-button.tsx`, Spezialisierungen `edit-button.tsx` und `delete-button.tsx`
-- Seite: `src/components/page/page.tsx`, `src/components/page/page-header.tsx`
+- Seite: `src/components/page/page.tsx`, `src/components/page/page-header.tsx`, Leiste am unteren Rand
+  `src/components/page/bottom-bar.tsx`
+- Button nur mit Icon: `src/components/buttons/icon-button.tsx` (`IconButton`, `IconLink`, mit `showActive` hinterlegt
+  als aktuelle Seite oder eingeschalteter Schalter)
 - Formulare: `src/components/form/form-row.tsx`, `src/components/form/form-field.tsx`,
   `src/components/form/form-dialog.tsx`, `src/components/form/edit-dialog.tsx`
 - Links: `src/components/text/text-link.tsx` (`TextLink`, `ExternalLink`)

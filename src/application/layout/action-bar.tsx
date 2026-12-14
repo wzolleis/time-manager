@@ -1,6 +1,7 @@
 import {useMemo, useState, type ReactNode} from "react";
 import {Ellipsis} from "lucide-react";
 import {IconButton} from "@/components/buttons/icon-button";
+import {BOTTOM_BAR_SPACE, BottomBar} from "@/components/page/bottom-bar";
 import {ConfirmActionDialog} from "@/components/dashboard-action/confirm-action-dialog";
 import {useLogout} from "@/components/login/use-logout";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
@@ -16,9 +17,6 @@ import {LOGOUT_ACTION} from "@features/dashboard/actions/user-dashboard-actions"
 import {PasswordChangeDialog} from "@features/auth/components/password-change-dialog";
 import {VersionDialog} from "@features/version/components/version-dialog";
 import {StampConfirmDialog} from "@features/reports/components/stamp-confirm-dialog";
-
-/** Platz, den der Inhalt unten freihält: Höhe der Leiste (h-14) und Abstand des Geräts */
-const ACTION_BAR_SPACE = "pb-[calc(3.5rem+env(safe-area-inset-bottom))]";
 
 /**
  * Ob die Action-Bar zu sehen ist (Einstellung Action Bar). Erst wenn die Einstellungen geladen sind,
@@ -37,7 +35,7 @@ function useShowActionBar(): boolean {
 export function ActionBarContainer({className, children}: {className?: string; children: ReactNode}) {
     const showActionBar = useShowActionBar();
     return (
-        <div className={cn(className, showActionBar && ACTION_BAR_SPACE)}>
+        <div className={cn(className, showActionBar && BOTTOM_BAR_SPACE)}>
             {children}
             {showActionBar && <ActionBar />}
         </div>
@@ -56,13 +54,9 @@ function ActionBar() {
     const openChange = (name: ActionBarDialog) => (open: boolean) => setDialog(open ? name : null);
 
     return (
-        <nav
-            aria-label="Aktionen"
-            className="fixed inset-x-0 bottom-0 z-40 border-t bg-muted pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(0_0_0/0.06)]"
-        >
-            {/* Der Link zur aktuellen Seite (aria-current="page", setzt der Router) und ein eingeschalteter Schalter
-                (aria-pressed) sind farbig hinterlegt */}
-            <div className="flex h-14 items-center justify-around px-2 [&_[aria-current=page]]:bg-primary [&_[aria-current=page]]:text-primary-foreground [&_[aria-current=page]]:hover:bg-primary [&_[aria-pressed=true]]:bg-primary [&_[aria-pressed=true]]:text-primary-foreground [&_[aria-pressed=true]]:hover:bg-primary">
+        <>
+            {/* Der Link zur aktuellen Seite und ein eingeschalteter Schalter sind farbig hinterlegt (showActive) */}
+            <BottomBar label="Aktionen">
                 {bar.map((item) => (
                     <PressFeedback key={item.id}>
                         <ActionBarEntry item={item} variant="button" onOpen={setDialog} />
@@ -83,7 +77,7 @@ function ActionBar() {
                         </DropdownMenu>
                     </PressFeedback>
                 )}
-            </div>
+            </BottomBar>
 
             <ConfirmActionDialog
                 action={LOGOUT_ACTION}
@@ -95,7 +89,7 @@ function ActionBar() {
             <VersionDialog open={dialog === "version"} onOpenChange={openChange("version")} />
             {/* Erst beim Öffnen, damit die Buchungen nur geladen werden, wenn gestempelt wird */}
             {dialog === "stamp" && <StampConfirmDialog open onOpenChange={openChange("stamp")} />}
-        </nav>
+        </>
     );
 }
 

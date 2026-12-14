@@ -1,4 +1,4 @@
-import {CalendarCog, DatabaseBackup, KeySquare, SlidersHorizontal, User} from "lucide-react";
+import {findNavigationItem} from "@/application/navigation/nav-utils";
 import type {DashboardAction} from "@/components/dashboard-action/types";
 
 // Die Seiten unter /admin, die in keinem Menü stehen (menu: "admin-dashboard" in nav-items.ts)
@@ -9,7 +9,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Einstellungen",
         description: "Einstellungen, die für alle User gelten",
         label: "Zu den Einstellungen",
-        icon: SlidersHorizontal,
+        icon: findNavigationItem("settings").icon,
         to: "/admin/settings",
     },
     {
@@ -18,7 +18,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Benutzer verwalten",
         description: "User anlegen, Rollen zuordnen und Passwörter zurücksetzen",
         label: "Zur Benutzerverwaltung",
-        icon: User,
+        icon: findNavigationItem("users").icon,
         to: "/admin/users",
     },
     {
@@ -27,7 +27,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Feiertage",
         description: "Feiertage für alle User pflegen",
         label: "Zu den Feiertagen",
-        icon: CalendarCog,
+        icon: findNavigationItem("holidays-admin").icon,
         to: "/admin/holidays",
     },
     {
@@ -36,7 +36,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Agent-Zugänge",
         description: "Agent-Zugänge aller User einsehen und widerrufen",
         label: "Zu den Agent-Zugängen",
-        icon: KeySquare,
+        icon: findNavigationItem("api-tokens-admin").icon,
         to: "/admin/api-tokens",
     },
     {
@@ -45,7 +45,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Backups",
         description: "Backups der Datenbank prüfen, erstellen und auf den Rechner kopieren",
         label: "Zu den Backups",
-        icon: DatabaseBackup,
+        icon: findNavigationItem("backups").icon,
         to: "/admin/backups",
     },
 ];

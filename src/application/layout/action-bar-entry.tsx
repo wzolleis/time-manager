@@ -1,10 +1,11 @@
 // Eine Aktion der Action-Bar, als Button in der Leiste oder als Eintrag im Menü „Weitere Aktionen“
 import {Link, type LinkProps} from "@tanstack/react-router";
-import {type LucideIcon, Timer, TimerOff} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import {IconButton, IconLink} from "@/components/buttons/icon-button";
 import {DropdownMenuCheckboxItem, DropdownMenuItem} from "@/components/ui/dropdown-menu";
 import {useIndustrialTime} from "@/lib/use-time-format";
 import type {ActionBarCommand, ActionBarItem} from "@/application/navigation/action-bar-items";
+import {ACTION_ICONS} from "@/application/navigation/action-icons";
 import {useStampTime} from "@features/reports/use-cases/use-stamp-time";
 
 export type ActionBarVariant = "button" | "menu";
@@ -15,7 +16,7 @@ export type ActionBarDialog = Exclude<ActionBarCommand, "industrial-time">;
 type EntryProps = {variant: ActionBarVariant; icon: LucideIcon; label: string};
 
 function EntryLink({variant, icon: Icon, label, to}: EntryProps & {to: LinkProps["to"]}) {
-    if (variant === "button") return <IconLink icon={Icon} label={label} to={to} />;
+    if (variant === "button") return <IconLink icon={Icon} label={label} to={to} showActive />;
     return (
         <DropdownMenuItem asChild>
             <Link to={to}>
@@ -26,7 +27,7 @@ function EntryLink({variant, icon: Icon, label, to}: EntryProps & {to: LinkProps
 }
 
 function EntryButton({variant, icon: Icon, label, onClick}: EntryProps & {onClick: () => void}) {
-    if (variant === "button") return <IconButton icon={Icon} label={label} onClick={onClick} />;
+    if (variant === "button") return <IconButton icon={Icon} label={label} onClick={onClick} showActive />;
     return (
         <DropdownMenuItem onSelect={onClick}>
             <Icon /> {label}
@@ -38,7 +39,7 @@ function EntryButton({variant, icon: Icon, label, onClick}: EntryProps & {onClic
 function IndustrialTimeEntry({variant, icon: Icon, label}: EntryProps) {
     const [on, setOn] = useIndustrialTime();
     if (variant === "button") {
-        return <IconButton icon={Icon} label={label} aria-pressed={on} onClick={() => setOn(!on)} />;
+        return <IconButton icon={Icon} label={label} aria-pressed={on} onClick={() => setOn(!on)} showActive />;
     }
     return (
         <DropdownMenuCheckboxItem checked={on} onCheckedChange={setOn}>
@@ -54,11 +55,13 @@ function IndustrialTimeEntry({variant, icon: Icon, label}: EntryProps) {
 function StampEntry({variant, onOpen}: {variant: ActionBarVariant; onOpen: (dialog: ActionBarDialog) => void}) {
     const {isIn, missing} = useStampTime();
     if (missing)
-        return <EntryLink variant={variant} icon={TimerOff} label="Gehen nachtragen" to="/user/reports/daily" />;
+        return (
+            <EntryLink variant={variant} icon={ACTION_ICONS.gehen} label="Gehen nachtragen" to="/user/reports/daily" />
+        );
     return (
         <EntryButton
             variant={variant}
-            icon={isIn ? TimerOff : Timer}
+            icon={isIn ? ACTION_ICONS.gehen : ACTION_ICONS.kommen}
             label={isIn ? "Gehen" : "Kommen"}
             onClick={() => onOpen("stamp")}
         />

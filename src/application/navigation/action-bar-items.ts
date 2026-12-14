@@ -1,9 +1,10 @@
 // Katalog der Aktionen, die der User in die Action-Bar legen kann (features/changes/action-bar-configurable.md).
 // Die Links kommen aus NAVIGATION_ITEMS, dazu die Aktionen ohne eigene Seite.
-import {Factory, Info, LockKeyhole, LogOut, type LucideIcon, Timer} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import type {LinkProps} from "@tanstack/react-router";
 import {findNavigationItem} from "@/application/navigation/nav-utils";
 import type {NavItemId} from "@/application/navigation/nav-items";
+import {ACTION_ICONS} from "@/application/navigation/action-icons";
 
 export type ActionBarGroup = "reports" | "time" | "account" | "admin";
 
@@ -52,18 +53,18 @@ export const ACTION_BAR_ITEMS: ActionBarItem[] = [
     link("reports-yearly", "reports"),
     link("reports-overtime", "reports"),
     // Das Icon wechselt mit dem Zustand (Kommen oder Gehen), im Katalog steht Kommen
-    command("stamp", "Stempeln", Timer, "time"),
+    command("stamp", "Stempeln", ACTION_ICONS.kommen, "time"),
     link("vacations", "time"),
     link("sick-leaves", "time"),
     link("holidays", "time"),
     link("projects", "time"),
     link("user-settings", "account"),
-    command("industrial-time", "Industriezeit", Factory, "account"),
+    command("industrial-time", "Industriezeit", ACTION_ICONS["industrial-time"], "account"),
     link("passkeys", "account"),
     link("api-tokens", "account"),
-    command("password", "Passwort ändern", LockKeyhole, "account"),
-    command("version", "Version", Info, "account"),
-    command("logout", "Abmelden", LogOut, "account"),
+    command("password", "Passwort ändern", ACTION_ICONS.password, "account"),
+    command("version", "Version", ACTION_ICONS.version, "account"),
+    command("logout", "Abmelden", ACTION_ICONS.logout, "account"),
     link("admin", "admin"),
     link("settings", "admin"),
     link("users", "admin"),
