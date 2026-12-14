@@ -110,5 +110,10 @@
     "esbuild": false,
     "simple-git-hooks": false,
     "fsevents": false
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }
