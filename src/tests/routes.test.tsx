@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, render, screen, waitFor} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
+import {beforeEach, describe, expect, it} from "vitest";
+import {screen, waitFor} from "@testing-library/react";
 import {ADMIN_ROLE_ID} from "@shared/role";
+import {createTestRouter, renderApp} from "@/tests/render-app";
+import {mockFetch, TEST_USER, userPath} from "@/tests/test-utils";
 
 // Pro Route die Überschrift (h1), an der man die Seite erkennt.
 // Neue Route anlegen = hier eintragen, sonst schlägt der Test unten fehl.
@@ -35,23 +32,8 @@ const HEADINGS: Record<string, string> = {
     "/user/passkeys": "Passkeys",
 };
 
-const TEST_USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [ADMIN_ROLE_ID], // auch das Administrator-Menü wird gerendert
-};
-
-const makeRouter = (path: string) =>
-    createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: [path]}),
-    });
-
 // Routen mit Parametern ($id) oder Platzhaltern (*) brauchen konkrete Werte und bleiben außen vor
-const paths = Object.keys(makeRouter("/").routesByPath).filter((p) => !p.includes("$") && !p.includes("*"));
+const paths = Object.keys(createTestRouter("/").routesByPath).filter((p) => !p.includes("$") && !p.includes("*"));
 
 // Routen mit Parametern: je Route eine konkrete Adresse und ihre Überschrift
 const PARAM_HEADINGS: Record<string, [string, string]> = {
@@ -60,58 +42,23 @@ const PARAM_HEADINGS: Record<string, [string, string]> = {
     "/user/reports/monthly/$month": ["/user/reports/monthly/2026-10", "Monatsbericht"],
     "/user/reports/yearly/$year": ["/user/reports/yearly/2026", "Jahresbericht"],
 };
-const paramRoutes = Object.keys(makeRouter("/").routesByPath).filter((p) => p.includes("$"));
+const paramRoutes = Object.keys(createTestRouter("/").routesByPath).filter((p) => p.includes("$"));
 
-function mockApi() {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
-            const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-            const {pathname} = new URL(raw, "http://localhost");
+// Auch das Administrator-Menü wird gerendert
+const ADMIN = {...TEST_USER, roleIds: [ADMIN_ROLE_ID]};
 
-            if (pathname === "/api/auth/me") return Response.json(TEST_USER);
-            if (pathname === "/api/users") return Response.json([TEST_USER]);
-            const user = `/api/users/${TEST_USER.id}`;
-            if (pathname === "/api/projects" || pathname === `${user}/time-entries`) return Response.json([]);
-            if (pathname === `${user}/vacations`) return Response.json([]);
-            if (pathname === `${user}/sick-leaves`) return Response.json([]);
-            if (pathname === `${user}/overtime`) return Response.json(null);
-            if (pathname === "/api/holidays" || pathname === `${user}/holidays`) return Response.json([]);
-            if (pathname === "/api/api-tokens" || pathname === "/api/admin/api-tokens") return Response.json([]);
-            if (pathname === "/api/passkeys") return Response.json([]);
-            if (pathname === "/api/backups") return Response.json({runs: [], lastCopiedAt: null, configured: true});
-
-            // Nicht gemockte Aufrufe fallen auf, statt still zu scheitern
-            if (pathname === `/api/users/${TEST_USER.id}/settings`) return Response.json({settings: [], values: []}); // nur Defaults
-            return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
-        }),
-    );
-}
-
-function mockWindow() {
-    vi.stubGlobal("scrollTo", vi.fn());
-}
-
+// Was die Seiten über die Defaults von mockFetch hinaus laden
 beforeEach(() => {
-    mockApi();
-    mockWindow();
-    // Radix-Komponenten brauchen ResizeObserver, jsdom bringt ihn nicht mit
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-});
-
-afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    localStorage.clear();
+    mockFetch({
+        "/api/auth/me": ADMIN,
+        "/api/users": [ADMIN],
+        [userPath("overtime")]: null,
+        "/api/holidays": [],
+        "/api/api-tokens": [],
+        "/api/admin/api-tokens": [],
+        "/api/passkeys": [],
+        "/api/backups": {runs: [], lastCopiedAt: null, configured: true},
+    });
 });
 
 describe("Routen", () => {
@@ -132,16 +79,7 @@ describe("Routen", () => {
         it("wird angezeigt", async () => {
             expect(heading, `Für ${path} fehlt die Überschrift in HEADINGS`).toBeDefined();
 
-            const router = makeRouter(path);
-            const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-
-            render(
-                <QueryClientProvider client={queryClient}>
-                    <UserProvider>
-                        <RouterProvider router={router} />
-                    </UserProvider>
-                </QueryClientProvider>,
-            );
+            const router = renderApp(path);
 
             // Die Seite zeigt ihre Überschrift (wirft, wenn sie nicht erscheint)
             await screen.findByRole("heading", {level: 1, name: heading!});
@@ -156,16 +94,7 @@ describe("Routen", () => {
     });
 
     it("eine unbekannte URL zeigt die Not-Found-Seite", async () => {
-        const router = makeRouter("/gibt-es-nicht");
-        const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-
-        const screen = render(
-            <QueryClientProvider client={queryClient}>
-                <UserProvider>
-                    <RouterProvider router={router} />
-                </UserProvider>
-            </QueryClientProvider>,
-        );
+        renderApp("/gibt-es-nicht");
 
         await screen.findByRole("heading", {level: 1, name: "Seite nicht gefunden"});
         expect(screen.getByText("/gibt-es-nicht")).toBeTruthy();

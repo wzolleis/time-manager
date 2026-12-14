@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
+import {beforeEach, describe, expect, it} from "vitest";
+import {fireEvent, screen, waitFor, within} from "@testing-library/react";
 import {SHOW_ACTION_BAR_SETTING_ID, SOLL_SETTING_ID, VACATION_DAYS_SETTING_ID} from "@shared/user-setting";
-
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [],
-};
+import {renderApp} from "@/tests/render-app";
+import {
+    calls,
+    fakeToday,
+    findRowOf,
+    mockFetch,
+    type MockRequest,
+    rowOf,
+    TEST_USER as USER,
+    userPath,
+} from "@/tests/test-utils";
 
 const SETTINGS = [
     {
@@ -61,85 +59,25 @@ const actionBarValue = (v: string | null) => ({
 });
 
 function mockApi(values: ReturnType<typeof value>[]) {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        const {pathname} = new URL(raw, "http://localhost");
-        if (pathname === "/api/auth/me") return Response.json(USER);
-        if (pathname === "/api/users") return Response.json([USER]);
-        if (pathname === `/api/users/${USER.id}/settings`) {
-            if (init?.method === "POST") {
-                const body = JSON.parse(String(init.body));
-                if (body.settingId !== SHOW_ACTION_BAR_SETTING_ID) {
-                    return Response.json(value("neu", "6", "2026-10-15"), {status: 201});
-                }
-                const saved = actionBarValue(body.value);
-                values.splice(
-                    0,
-                    values.length,
-                    ...values.filter((v) => v.settingId !== SHOW_ACTION_BAR_SETTING_ID),
-                    saved,
-                );
-                return Response.json(saved, {status: 201});
+    return mockFetch({
+        [userPath("settings")]: ({method, body}: MockRequest) => {
+            if (method !== "POST") return {settings: SETTINGS, values};
+            if (body.settingId !== SHOW_ACTION_BAR_SETTING_ID) {
+                return Response.json(value("neu", "6", "2026-10-15"), {status: 201});
             }
-            return Response.json({settings: SETTINGS, values});
-        }
-        return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
+            const saved = actionBarValue(body.value);
+            values.splice(0, values.length, ...values.filter((v) => v.settingId !== SHOW_ACTION_BAR_SETTING_ID), saved);
+            return Response.json(saved, {status: 201});
+        },
     });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
 }
 
-function renderPage() {
-    const router = createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: ["/user/settings"]}),
-    });
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-}
+const renderPage = () => renderApp("/user/settings");
 
-const rowOf = (text: string) => screen.getByRole("row", {name: (name) => name.includes(text)});
-const findRowOf = (text: string) => screen.findByRole("row", {name: (name) => name.includes(text)});
+beforeEach(() => fakeToday("2026-10-14T12:00:00"));
 
 /** Body des ersten POST an die API */
-const postedBody = (fetchMock: ReturnType<typeof mockApi>) => {
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    return JSON.parse(String(post?.[1]?.body));
-};
-
-beforeEach(() => {
-    // Nur Date fälschen, Timer laufen normal weiter (React Query, findBy*)
-    vi.useFakeTimers({toFake: ["Date"]});
-    vi.setSystemTime(new Date("2026-10-14T12:00:00"));
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-    vi.stubGlobal("scrollTo", vi.fn());
-    // Für das Select von Radix, jsdom kennt beides nicht
-    Element.prototype.scrollIntoView = vi.fn();
-    Element.prototype.hasPointerCapture = vi.fn(() => false);
-});
-
-afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    localStorage.clear();
-});
+const postedBody = (fetchMock: ReturnType<typeof mockApi>) => calls(fetchMock, "POST")[0]?.body;
 
 /** Die Tabelle im Abschnitt mit der Überschrift title */
 const sectionOf = (title: string) => screen.getByRole("region", {name: title});

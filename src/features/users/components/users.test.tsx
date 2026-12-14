@@ -1,97 +1,43 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
+import {describe, expect, it} from "vitest";
+import {fireEvent, screen, waitFor, within} from "@testing-library/react";
 import type {User} from "@shared/user";
 import {ADMIN_ROLE_ID} from "@shared/role";
+import {renderApp} from "@/tests/render-app";
+import {calls, mockFetch, type MockRequest, rowOf, TEST_USER} from "@/tests/test-utils";
 
-const ADMIN: User = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Admin",
-    email: "admin@example.com",
-    avatarUrl: null,
-};
+const ADMIN: User = {id: TEST_USER.id, name: "Admin", email: "admin@example.com", avatarUrl: null};
 const BERTA: User = {id: "u2", name: "Berta", email: "berta@example.com", avatarUrl: null};
 const ANTON: User = {id: "u3", name: "Anton", email: "zeta@example.com", avatarUrl: "https://example.com/a.png"};
 
 // Kleiner Server im Speicher: Löschen und Ändern wirken sich auf das nächste Laden der Liste aus
 function mockApi({deleteError}: {deleteError?: string} = {}) {
     let users = [ADMIN, BERTA, ANTON];
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        const {pathname} = new URL(raw, "http://localhost");
-        const method = init?.method ?? "GET";
-        if (pathname === "/api/auth/me") return Response.json({...ADMIN, roleIds: [ADMIN_ROLE_ID]});
-        if (pathname === "/api/users" && method === "GET") return Response.json(users);
-
-        const id = pathname.match(/^\/api\/users\/([^/]+)$/)?.[1];
-        if (id && method === "DELETE") {
-            if (deleteError) return Response.json({error: deleteError}, {status: 409});
-            users = users.filter((u) => u.id !== id);
-            return new Response(null, {status: 204});
-        }
-        if (id && method === "PATCH") {
-            const patch = JSON.parse(String(init?.body)) as Partial<User>;
-            users = users.map((u) => (u.id === id ? {...u, ...patch} : u));
-            return Response.json(users.find((u) => u.id === id));
-        }
-        return Response.json({error: `Nicht gemockt: ${method} ${pathname}`}, {status: 404});
+    return mockFetch({
+        "/api/auth/me": {...ADMIN, roleIds: [ADMIN_ROLE_ID]},
+        "/api/users": () => users,
+        "/api/users/:id": ({method, params, body}: MockRequest) => {
+            if (method === "DELETE") {
+                if (deleteError) return Response.json({error: deleteError}, {status: 409});
+                users = users.filter((u) => u.id !== params.id);
+                return new Response(null, {status: 204});
+            }
+            if (method === "PATCH") {
+                users = users.map((u) => (u.id === params.id ? {...u, ...(body as Partial<User>)} : u));
+                return users.find((u) => u.id === params.id);
+            }
+        },
     });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
 }
 
-function renderPage(path = "/admin/users") {
-    const router = createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: [path]}),
-    });
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-}
+const renderPage = (path = "/admin/users") => renderApp(path);
 
 // Die Namen stehen auch im Benutzermenü, die E-Mail nur in der Tabelle
-const rowOf = (text: string) => screen.getByRole("row", {name: (name) => name.includes(text)});
 const emails = () =>
     screen
         .getAllByRole("row")
         .slice(1) // Kopfzeile
         .map((row) => within(row).getAllByRole("cell")[1].textContent);
-const calls = (fetchMock: ReturnType<typeof mockApi>, method: string) =>
-    fetchMock.mock.calls
-        .filter(([, init]) => init?.method === method)
-        .map(([input, init]) => ({url: String(input), body: init?.body}));
-
-beforeEach(() => {
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-    vi.stubGlobal("scrollTo", vi.fn());
-});
-
-afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    localStorage.clear();
-});
 
 describe("Benutzerverwaltung", () => {
     it("zeigt die User und sortiert nach Name oder E-Mail", async () => {
@@ -132,7 +78,7 @@ describe("Benutzerverwaltung", () => {
 
         fireEvent.click(within(dialog).getByRole("button", {name: "Löschen"}));
         await waitFor(() => expect(screen.queryByText("berta@example.com")).toBeNull());
-        expect(calls(fetchMock, "DELETE").map((c) => c.url)).toEqual(["/api/users/u2"]);
+        expect(calls(fetchMock, "DELETE").map((c) => c.path)).toEqual(["/api/users/u2"]);
         expect(emails()).toEqual(["admin@example.com", "zeta@example.com"]);
     });
 
@@ -163,9 +109,7 @@ describe("Benutzerverwaltung", () => {
 
         await screen.findByText("berta@firma.de");
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(calls(fetchMock, "PATCH")).toEqual([
-            {url: "/api/users/u2", body: JSON.stringify({email: "berta@firma.de"})},
-        ]);
+        expect(calls(fetchMock, "PATCH")).toEqual([{path: "/api/users/u2", body: {email: "berta@firma.de"}}]);
     });
 
     it("entfernt den Avatar mit einem leeren Feld", async () => {
@@ -180,6 +124,6 @@ describe("Benutzerverwaltung", () => {
         fireEvent.click(within(dialog).getByRole("button", {name: "Speichern"}));
 
         await waitFor(() => expect(calls(fetchMock, "PATCH")).toHaveLength(1));
-        expect(calls(fetchMock, "PATCH")[0]).toEqual({url: "/api/users/u3", body: JSON.stringify({avatarUrl: null})});
+        expect(calls(fetchMock, "PATCH")[0]).toEqual({path: "/api/users/u3", body: {avatarUrl: null}});
     });
 });

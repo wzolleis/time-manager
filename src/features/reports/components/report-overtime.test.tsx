@@ -1,20 +1,10 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
+import {beforeEach, describe, expect, it} from "vitest";
+import {fireEvent, screen, waitFor} from "@testing-library/react";
+import {renderApp} from "@/tests/render-app";
+import {calls, fakeToday, mockFetch, TEST_USER as USER, userPath} from "@/tests/test-utils";
 
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [],
-};
-const OVERTIME = `/api/users/${USER.id}/overtime`;
+const OVERTIME = userPath("overtime");
 
 // Mo 12.10. bis Mi 14.10.2026 je 9 Stunden (08:00–17:00, Sommerzeit)
 const ENTRIES = ["12", "13", "14"].flatMap((d) => [
@@ -26,64 +16,15 @@ const ENTRIES = ["12", "13", "14"].flatMap((d) => [
 const CORRECTION = {userId: USER.id, offset: 210, created: "2026-10-12T07:00:00.000Z"};
 
 function mockApi(overtime: typeof CORRECTION | null, put?: () => Response) {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        const {pathname} = new URL(raw, "http://localhost");
-        if (pathname === "/api/auth/me") return Response.json(USER);
-        if (pathname === "/api/users") return Response.json([USER]);
-        if (pathname === `/api/users/${USER.id}/time-entries`) return Response.json(ENTRIES);
-        if (pathname === OVERTIME && init?.method === "PUT") return put?.() ?? Response.json(CORRECTION);
-        if (pathname === OVERTIME) return Response.json(overtime);
-        const user = `/api/users/${USER.id}`;
-        if (["/api/projects", `${user}/vacations`, `${user}/holidays`, `${user}/sick-leaves`].includes(pathname)) {
-            return Response.json([]);
-        }
-        if (pathname === `/api/users/${USER.id}/settings`) return Response.json({settings: [], values: []}); // nur Defaults
-        return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
+    return mockFetch({
+        [userPath("time-entries")]: ENTRIES,
+        [OVERTIME]: ({method}: {method: string}) => (method === "PUT" ? (put?.() ?? CORRECTION) : overtime),
     });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
 }
 
-function renderPage() {
-    const router = createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: ["/user/reports/overtime"]}),
-    });
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-}
+const renderPage = () => renderApp("/user/reports/overtime");
 
-beforeEach(() => {
-    // Nur Date fälschen, Timer laufen normal weiter (React Query, findBy*). Do 15.10.2026, 07:00
-    vi.useFakeTimers({toFake: ["Date"]});
-    vi.setSystemTime(new Date("2026-10-15T05:00:00Z"));
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-    vi.stubGlobal("scrollTo", vi.fn());
-});
-
-afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    localStorage.clear();
-});
+beforeEach(() => fakeToday("2026-10-15T05:00:00Z")); // Do 15.10.2026, 07:00
 
 describe("Überstunden", () => {
     it("zeigt den Saldo ab dem Tag der Korrektur und die Korrektur", async () => {
@@ -110,8 +51,7 @@ describe("Überstunden", () => {
         fireEvent.click(screen.getByRole("button", {name: "Speichern"}));
 
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
-        expect(put?.[1]?.body).toBe(JSON.stringify({offset: 210}));
+        expect(calls(fetchMock, "PUT")).toEqual([{path: OVERTIME, body: {offset: 210}}]);
     });
 
     it("zeigt die Meldung des Servers im Dialog", async () => {

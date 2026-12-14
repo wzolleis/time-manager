@@ -1,65 +1,20 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
+import {describe, expect, it, vi} from "vitest";
+import {fireEvent, screen, within} from "@testing-library/react";
 import {ADMIN_ROLE_ID, USER_ROLE_ID} from "@shared/role";
+import {renderApp} from "@/tests/render-app";
+import {mockFetch, TEST_USER, userPath} from "@/tests/test-utils";
 
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [USER_ROLE_ID],
-};
+const USER = {...TEST_USER, roleIds: [USER_ROLE_ID]};
 const ADMIN = {...USER, roleIds: [USER_ROLE_ID, ADMIN_ROLE_ID]};
 
-function mockApi(me: typeof USER) {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
-            const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-            const {pathname} = new URL(raw, "http://localhost");
-            if (pathname === "/api/auth/me") return Response.json(me);
-            if (pathname === "/api/auth/logout") return new Response(null, {status: 204});
-            return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
-        }),
-    );
-}
-
-function renderApp(path: string) {
-    const router = createRouter({routeTree, history: createMemoryHistory({initialEntries: [path]})});
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-}
-
-beforeEach(() => {
-    vi.stubGlobal("scrollTo", vi.fn());
-    // Radix-Komponenten brauchen ResizeObserver, jsdom bringt ihn nicht mit
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-});
-
-afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-});
+// Die Einstellungen sind nicht gemockt: Ohne sie bleibt die Action Bar aus, die auch einen Button „Abmelden“ hat
+const mockApi = (me: typeof USER) =>
+    mockFetch({
+        "/api/auth/me": me,
+        "/api/auth/logout": () => new Response(null, {status: 204}),
+        [userPath("settings")]: () => undefined,
+    });
 
 describe("Dashboard", () => {
     it("zeigt die Karten des User Dashboards", async () => {

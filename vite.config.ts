@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import {defineConfig} from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -33,5 +34,8 @@ export default defineConfig({
     resolve: {
         // Weist Vite an, die 'paths' aus der tsconfig.json zu nutzen
         tsconfigPaths: true,
+    },
+    test: {
+        setupFiles: ["src/tests/setup.ts"],
     },
 });

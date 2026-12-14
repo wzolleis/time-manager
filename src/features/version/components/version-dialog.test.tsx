@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {describe, expect, it, vi} from "vitest";
+import {fireEvent, render, screen} from "@testing-library/react";
 import {VersionDialog} from "./version-dialog";
-
-afterEach(() => {
-    cleanup();
-});
 
 describe("VersionDialog", () => {
     it("zeigt Version und Commit mit Link auf GitHub", () => {

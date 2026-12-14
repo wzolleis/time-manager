@@ -1,19 +1,8 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
-
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [],
-};
+import {beforeEach, describe, expect, it} from "vitest";
+import {fireEvent, screen, waitFor} from "@testing-library/react";
+import {renderApp} from "@/tests/render-app";
+import {fakeToday, mockFetch, TEST_USER as USER, userPath} from "@/tests/test-utils";
 
 // Die Zeiterfassung beginnt vor der Woche, sonst wären die Tage "vor Beginn der Zeiterfassung"
 const ENTRIES = [
@@ -24,63 +13,16 @@ const ENTRIES = [
 const SICK = {id: "s", userId: USER.id, startDate: "2026-10-12", endDate: "2026-10-13", note: null};
 
 function mockApi(data: {holidays?: unknown[]} = {}) {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
-            const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-            const {pathname} = new URL(raw, "http://localhost");
-            if (pathname === "/api/auth/me") return Response.json(USER);
-            if (pathname === "/api/users") return Response.json([USER]);
-            if (pathname === `/api/users/${USER.id}/time-entries`) return Response.json(ENTRIES);
-            if (pathname === `/api/users/${USER.id}/sick-leaves`) return Response.json([SICK]);
-            if (pathname === `/api/users/${USER.id}/holidays`) return Response.json(data.holidays ?? []);
-            if (["/api/projects", `/api/users/${USER.id}/vacations`].includes(pathname)) return Response.json([]);
-            if (pathname === `/api/users/${USER.id}/settings`) return Response.json({settings: [], values: []}); // nur Defaults
-            return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
-        }),
-    );
-}
-
-function renderPage(path = "/user/reports/weekly") {
-    const router = createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: [path]}),
+    mockFetch({
+        [userPath("time-entries")]: ENTRIES,
+        [userPath("sick-leaves")]: [SICK],
+        [userPath("holidays")]: data.holidays ?? [],
     });
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-    return router;
 }
 
-beforeEach(() => {
-    // Nur Date fälschen, Timer laufen normal weiter (React Query, findBy*)
-    vi.useFakeTimers({toFake: ["Date"]});
-    vi.setSystemTime(new Date("2026-10-14T12:00:00")); // Mittwoch, KW 42/2026
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
+const renderPage = (path = "/user/reports/weekly") => renderApp(path);
 
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-    vi.stubGlobal("scrollTo", vi.fn());
-});
-
-afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    localStorage.clear();
-});
+beforeEach(() => fakeToday("2026-10-14T12:00:00")); // Mittwoch, KW 42/2026
 
 describe("Wochenbericht", () => {
     it("zeigt an Krankheitstagen „krank“ und zählt sie beim Soll", async () => {

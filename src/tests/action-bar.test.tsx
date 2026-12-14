@@ -1,20 +1,12 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
+import {describe, expect, it, vi} from "vitest";
+import {fireEvent, screen, within} from "@testing-library/react";
 import {USER_ROLE_ID} from "@shared/role";
 import {SHOW_ACTION_BAR_SETTING_ID} from "@shared/user-setting";
+import {renderApp} from "@/tests/render-app";
+import {mockFetch, TEST_USER, userPath} from "@/tests/test-utils";
 
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [USER_ROLE_ID],
-};
+const USER = {...TEST_USER, roleIds: [USER_ROLE_ID]};
 
 const BAR_SETTING = {
     id: SHOW_ACTION_BAR_SETTING_ID,
@@ -35,64 +27,25 @@ const barValue = (value: string | null) => ({
 });
 
 // settings: Antwort von GET /api/users/:id/settings; Promise: die Antwort kommt erst später
-function mockApi(settings: unknown) {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
-            const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-            const {pathname} = new URL(raw, "http://localhost");
-            if (pathname === "/api/auth/me") return Response.json(USER);
-            if (pathname === "/api/auth/logout") return new Response(null, {status: 204});
-            if (pathname === `/api/users/${USER.id}/settings`) return Response.json(await settings);
-            return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
-        }),
-    );
-}
+const mockApi = (settings: unknown) =>
+    mockFetch({
+        "/api/auth/me": USER,
+        "/api/auth/logout": () => new Response(null, {status: 204}),
+        [userPath("settings")]: () => settings,
+    });
+
+const renderPage = (path = "/dashboard") => renderApp(path);
 
 const calledPaths = () =>
     vi.mocked(fetch).mock.calls.map(([input]) => new URL(String(input), "http://localhost").pathname);
 
-function renderApp(path = "/dashboard") {
-    const router = createRouter({routeTree, history: createMemoryHistory({initialEntries: [path]})});
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-    return router;
-}
-
 const findBar = () => screen.findByRole("navigation", {name: "Aktionen"});
 const queryBar = () => screen.queryByRole("navigation", {name: "Aktionen"});
-
-beforeEach(() => {
-    vi.stubGlobal("scrollTo", vi.fn());
-    // Radix-Komponenten brauchen ResizeObserver, jsdom bringt ihn nicht mit
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-});
-
-afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    localStorage.clear();
-});
 
 describe("Action-Bar", () => {
     it("ist ohne eigenen Wert sichtbar, mit Heute, Woche, Einstellungen und Abmelden", async () => {
         mockApi({settings: [BAR_SETTING], values: []});
-        renderApp();
+        renderPage();
 
         const bar = await findBar();
         const links = within(bar).getAllByRole("link");
@@ -106,7 +59,7 @@ describe("Action-Bar", () => {
 
     it("ist mit Action Bar = false nicht zu sehen", async () => {
         mockApi({settings: [BAR_SETTING], values: [barValue("false")]});
-        renderApp();
+        renderPage();
 
         await screen.findByRole("link", {name: "Zum Tagesbericht"});
         await vi.waitFor(() => expect(calledPaths()).toContain(`/api/users/${USER.id}/settings`));
@@ -117,7 +70,7 @@ describe("Action-Bar", () => {
     it("erscheint erst, wenn die Einstellungen geladen sind", async () => {
         let resolve: (data: unknown) => void = () => {};
         mockApi(new Promise((r) => (resolve = r)));
-        renderApp();
+        renderPage();
 
         await screen.findByRole("link", {name: "Zum Tagesbericht"});
         expect(queryBar()).toBeNull();
@@ -127,7 +80,7 @@ describe("Action-Bar", () => {
 
     it("ein Klick auf Woche öffnet den Wochenbericht", async () => {
         mockApi({settings: [BAR_SETTING], values: []});
-        const router = renderApp();
+        const router = renderPage();
 
         fireEvent.click(within(await findBar()).getByRole("link", {name: "Woche"}));
         await vi.waitFor(() => expect(router.state.location.pathname).toBe("/user/reports/weekly"));
@@ -135,7 +88,7 @@ describe("Action-Bar", () => {
 
     it("markiert den Button der aktuellen Seite", async () => {
         mockApi({settings: [BAR_SETTING], values: []});
-        const router = renderApp("/user/reports/daily");
+        const router = renderPage("/user/reports/daily");
 
         const bar = await findBar();
         const current = () =>
@@ -152,7 +105,7 @@ describe("Action-Bar", () => {
 
     it("meldet erst nach der Bestätigung ab", async () => {
         mockApi({settings: [BAR_SETTING], values: []});
-        renderApp();
+        renderPage();
 
         fireEvent.click(within(await findBar()).getByRole("button", {name: "Abmelden"}));
         const dialog = await screen.findByRole("alertdialog");
