@@ -9,9 +9,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {Factory, Info, KeyRound, LogOut, User as UserIcon, type LucideIcon} from "lucide-react";
+import {User as UserIcon, type LucideIcon} from "lucide-react";
 import {findNavigationItem} from "@/application/navigation/nav-utils";
 import type {NavItem} from "@/application/navigation/nav-items";
+import {ACTION_ICONS} from "@/application/navigation/action-icons";
 import type {User} from "@shared/user";
 import {useIndustrialTime} from "@/lib/use-time-format";
 
@@ -23,6 +24,8 @@ interface UserDropdownProps {
     onShowVersion: () => void;
     onItemSelected: (item: NavItem) => void;
 }
+
+const IndustrialTimeIcon = ACTION_ICONS["industrial-time"];
 
 type MenuItemProps = {
     icon: LucideIcon;
@@ -76,12 +79,12 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({
                 />
                 {/* Anzeige der Dauern: Häkchen = Industriezeit (8,50 h), sonst Stunden und Minuten */}
                 <DropdownMenuCheckboxItem checked={industrialTime} onCheckedChange={setIndustrialTime}>
-                    <Factory /> Industriezeit
+                    <IndustrialTimeIcon /> Industriezeit
                 </DropdownMenuCheckboxItem>
-                <MenuItem icon={KeyRound} label="Passwort ändern" onClick={onChangePassword} />
-                <MenuItem icon={Info} label="Version" onClick={onShowVersion} />
+                <MenuItem icon={ACTION_ICONS.password} label="Passwort ändern" onClick={onChangePassword} />
+                <MenuItem icon={ACTION_ICONS.version} label="Version" onClick={onShowVersion} />
                 <DropdownMenuSeparator />
-                <MenuItem icon={LogOut} label="Log out" variant="destructive" onClick={onLogout} />
+                <MenuItem icon={ACTION_ICONS.logout} label="Log out" variant="destructive" onClick={onLogout} />
             </DropdownMenuContent>
         </DropdownMenu>
     );

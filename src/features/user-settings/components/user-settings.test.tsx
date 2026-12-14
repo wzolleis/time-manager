@@ -103,7 +103,7 @@ describe("Einstellungen", () => {
 
         await screen.findByText("6 Stunden");
         const headings = screen.getAllByRole("heading", {level: 2}).map((h) => h.textContent);
-        expect(headings).toEqual(["Allgemein", "Soll", "Urlaubstage"]);
+        expect(headings).toEqual(["Allgemein", "Soll", "Urlaubstage", "Action-Bar"]);
 
         const general = sectionOf("Allgemein");
         expect(within(general).getByText("Action Bar")).toBeTruthy();
@@ -289,5 +289,79 @@ describe("Einstellung Wochenende überspringen", () => {
             expect(postedBody(fetchMock)).toEqual({settingId: SKIP_WEEKEND_SETTING_ID, value: "false"}),
         );
         expect(within(await findRowOf("Nein")).getByText("Wochenende überspringen")).toBeTruthy();
+    });
+});
+
+describe("Action-Bar einrichten", () => {
+    const section = () => screen.findByRole("region", {name: "Action-Bar"});
+    const chosen = () => screen.getByRole("list", {name: "Gewählte Aktionen"});
+    const chosenLabels = () =>
+        within(chosen())
+            .getAllByRole("listitem")
+            .map((li) => li.getAttribute("aria-label"));
+    const barLabels = () =>
+        [...screen.getByRole("navigation", {name: "Aktionen"}).querySelectorAll("a, button")].map((el) =>
+            el.getAttribute("aria-label"),
+        );
+    const rowIn = (list: HTMLElement, label: string) => within(list).getByRole("listitem", {name: label});
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", {name}));
+
+    it("fügt hinzu, verschiebt und entfernt, die Leiste zeigt jede Änderung sofort", async () => {
+        mockApi([]);
+        renderPage();
+        await section();
+        expect(chosenLabels()).toEqual(["Heute", "Woche", "Einstellungen", "Abmelden"]);
+
+        const reports = screen.getByRole("list", {name: "Reports"});
+        fireEvent.click(within(rowIn(reports, "Monat")).getByRole("button", {name: "Hinzufügen"}));
+        fireEvent.click(within(rowIn(chosen(), "Monat")).getByRole("button", {name: "Nach oben"}));
+        fireEvent.click(within(rowIn(chosen(), "Woche")).getByRole("button", {name: "Entfernen"}));
+
+        expect(chosenLabels()).toEqual(["Heute", "Einstellungen", "Monat", "Abmelden"]);
+        await waitFor(() => expect(barLabels()).toEqual(["Heute", "Einstellungen", "Monat", "Abmelden"]));
+    });
+
+    it("lässt die letzte Aktion nicht entfernen", async () => {
+        localStorage.setItem(`time-manager:action-bar:${USER.id}`, JSON.stringify(["reports-daily"]));
+        mockApi([]);
+        renderPage();
+        await section();
+
+        expect(within(rowIn(chosen(), "Heute")).getByRole("button", {name: "Entfernen"})).toHaveProperty(
+            "disabled",
+            true,
+        );
+    });
+
+    it("setzt auf die Standard-Auswahl zurück und stellt mit Rückgängig den Zustand beim Öffnen her", async () => {
+        localStorage.setItem(`time-manager:action-bar:${USER.id}`, JSON.stringify(["stamp", "reports-yearly"]));
+        mockApi([]);
+        renderPage();
+        await section();
+        expect(screen.getByRole("button", {name: "Rückgängig"})).toHaveProperty("disabled", true);
+
+        click("Zurücksetzen");
+        expect(chosenLabels()).toEqual(["Heute", "Woche", "Einstellungen", "Abmelden"]);
+        click("Rückgängig");
+        expect(chosenLabels()).toEqual(["Stempeln", "Jahr"]);
+        expect(screen.getByRole("button", {name: "Rückgängig"})).toHaveProperty("disabled", true);
+    });
+
+    it("schaltet eine ausgeschaltete Action-Bar bei der ersten Änderung ein, Rückgängig schaltet sie wieder aus", async () => {
+        const fetchMock = mockApi([actionBarValue("false")]);
+        renderPage();
+        expect(await screen.findByText(/Die Action-Bar ist ausgeschaltet/)).toBeTruthy();
+
+        fireEvent.click(within(rowIn(chosen(), "Woche")).getByRole("button", {name: "Entfernen"}));
+        await waitFor(() =>
+            expect(postedBody(fetchMock)).toMatchObject({settingId: SHOW_ACTION_BAR_SETTING_ID, value: "true"}),
+        );
+        expect(await screen.findByRole("navigation", {name: "Aktionen"})).toBeTruthy();
+        expect(screen.queryByText(/Die Action-Bar ist ausgeschaltet/)).toBeNull();
+
+        click("Rückgängig");
+        await waitFor(() => expect(calls(fetchMock, "POST")[1]?.body).toMatchObject({value: "false"}));
+        await waitFor(() => expect(screen.queryByRole("navigation", {name: "Aktionen"})).toBeNull());
+        expect(chosenLabels()).toEqual(["Heute", "Woche", "Einstellungen", "Abmelden"]);
     });
 });

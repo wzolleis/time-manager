@@ -13,30 +13,40 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-/** Fragt vor einer Aktion nach. trigger ist der Button, der den Dialog öffnet. */
+type ConfirmActionDialogProps = {
+    action: Pick<ConfirmAction, "id" | "confirmTitle" | "confirmText" | "confirmLabel">;
+    onConfirm: (id: string) => void;
+    // Der Button, der den Dialog öffnet. Fehlt er, öffnet ihn der Aufrufer über open (z. B. ein Menüeintrag).
+    trigger?: ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    // destructive: die Aktion beendet etwas (Abmelden, Gehen)
+    variant?: "default" | "destructive";
+    children?: ReactNode; // weitere Eingaben unter dem Text, z. B. die Wahl des Projekts
+};
+
+/** Fragt vor einer Aktion nach */
 export function ConfirmActionDialog({
     action,
     onConfirm,
     trigger,
-}: {
-    action: ConfirmAction;
-    onConfirm: (id: string) => void;
-    trigger: ReactNode;
-}) {
+    open,
+    onOpenChange,
+    variant = "destructive",
+    children,
+}: ConfirmActionDialogProps) {
     return (
-        <AlertDialog>
-            <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{action.confirmTitle}</AlertDialogTitle>
                     <AlertDialogDescription>{action.confirmText}</AlertDialogDescription>
                 </AlertDialogHeader>
+                {children}
                 <AlertDialogFooter>
                     <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                    <AlertDialogAction
-                        className={buttonVariants({variant: "destructive"})}
-                        onClick={() => onConfirm(action.id)}
-                    >
+                    <AlertDialogAction className={buttonVariants({variant})} onClick={() => onConfirm(action.id)}>
                         {action.confirmLabel}
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -1,9 +1,24 @@
-import {CalendarClock, CalendarDays, LogOut, Settings} from "lucide-react";
-import type {DashboardAction} from "@/components/dashboard-action/types";
+import type {ConfirmAction, DashboardAction} from "@/components/dashboard-action/types";
+import {ACTION_ICONS} from "@/application/navigation/action-icons";
+import {findNavigationItem} from "@/application/navigation/nav-utils";
 
 export const LOGOUT_ACTION_ID = "logout";
 
-// Fest vorgegeben, bis der User die Aktionen selbst auswählen kann. Die Reihenfolge ist die Reihenfolge der Anzeige.
+// Abmelden mit Nachfrage, auch in der Action-Bar
+export const LOGOUT_ACTION: ConfirmAction = {
+    id: LOGOUT_ACTION_ID,
+    kind: "confirm",
+    title: "Abmelden",
+    description: "Beendet deine Sitzung auf diesem Gerät",
+    label: "Abmelden",
+    icon: ACTION_ICONS.logout,
+    confirmTitle: "Abmelden?",
+    confirmText: "Du wirst auf diesem Gerät abgemeldet.",
+    confirmLabel: "Abmelden",
+};
+
+// Die Karten des User Dashboards, fest vorgegeben. Die Reihenfolge ist die Reihenfolge der Anzeige.
+// Die Action-Bar hat ihren eigenen Katalog (application/navigation/action-bar-items.ts).
 export const userDashboardActions: DashboardAction[] = [
     {
         id: "reports-daily",
@@ -11,7 +26,7 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Heute",
         description: "Stempeln und deine Buchungen von heute",
         label: "Zum Tagesbericht",
-        icon: CalendarClock,
+        icon: findNavigationItem("reports-daily").icon,
         to: "/user/reports/daily",
     },
     {
@@ -20,7 +35,7 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Woche",
         description: "Deine Arbeitszeit in dieser Woche",
         label: "Zum Wochenbericht",
-        icon: CalendarDays,
+        icon: findNavigationItem("reports-weekly").icon,
         to: "/user/reports/weekly",
     },
     {
@@ -29,18 +44,8 @@ export const userDashboardActions: DashboardAction[] = [
         title: "Einstellungen",
         description: "Soll pro Tag und Urlaubstage pro Jahr",
         label: "Zu den Einstellungen",
-        icon: Settings,
+        icon: findNavigationItem("user-settings").icon,
         to: "/user/settings",
     },
-    {
-        id: LOGOUT_ACTION_ID,
-        kind: "confirm",
-        title: "Abmelden",
-        description: "Beendet deine Sitzung auf diesem Gerät",
-        label: "Abmelden",
-        icon: LogOut,
-        confirmTitle: "Abmelden?",
-        confirmText: "Du wirst auf diesem Gerät abgemeldet.",
-        confirmLabel: "Abmelden",
-    },
+    LOGOUT_ACTION,
 ];

@@ -32,5 +32,17 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
         throw new ApiError(res.status, message);
     }
 
-    return res.status === 204 ? (undefined as T) : res.json();
+    if (res.status === 204) return undefined as T;
+    // Ohne Backend liefert der Server für /api/… die Seite der App (HTML). res.json() meldet dann nur einen
+    // Syntaxfehler, in Safari „The string did not match the expected pattern.“
+    if (!res.headers.get("Content-Type")?.includes("application/json")) {
+        throw new ApiError(res.status, notJsonMessage(url));
+    }
+    return res.json();
+}
+
+function notJsonMessage(url: string): string {
+    const message = `Unerwartete Antwort vom Server für ${url}: kein JSON`;
+    // Lokal: Vite allein (z. B. Port 3000) kennt die Functions nicht, nur netlify dev auf Port 8888
+    return import.meta.env.DEV ? `${message}. Läuft die App über netlify dev (Port 8888)?` : message;
 }

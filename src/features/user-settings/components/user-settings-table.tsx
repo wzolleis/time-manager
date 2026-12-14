@@ -1,4 +1,3 @@
-import {type ReactNode, useId} from "react";
 import {formatDay} from "@shared/format";
 import {DataTable, type DataTableColumnDef} from "@/components/table/data-table";
 import {actionsColumn} from "@/components/table/actions-column";
@@ -11,6 +10,7 @@ import {Muted} from "@/components/text/muted";
 import {Loading} from "@/components/text/loading";
 import {LoadError} from "@/components/text/load-error";
 import {PageHeader} from "@/components/page/page-header";
+import {SettingsSection} from "@features/user-settings/components/settings-section";
 
 // Außerhalb der Komponente, damit die Spalten stabil bleiben
 
@@ -63,26 +63,6 @@ const historyColumns: DataTableColumnDef<Row>[] = [
     {accessorKey: "status", header: "Status", enableSorting: false},
     actions,
 ];
-
-type SettingsSectionProps = {title: string; description?: string[]; children: ReactNode};
-
-/** Abschnitt der Seite: Überschrift, optional Absätze mit Beschreibung, darunter eine Tabelle */
-function SettingsSection({title, description = [], children}: SettingsSectionProps) {
-    const headingId = useId(); // benennt den Abschnitt nach der Überschrift, für Screenreader und Tests
-    return (
-        <section className="space-y-2" aria-labelledby={headingId}>
-            <div>
-                <h2 id={headingId} className="text-lg font-semibold">
-                    {title}
-                </h2>
-                {description.map((text) => (
-                    <Muted key={text}>{text}</Muted>
-                ))}
-            </div>
-            {children}
-        </section>
-    );
-}
 
 const HISTORY_HINT = "Jeder Wert gilt ab einem Tag, ältere Werte gelten für die Vergangenheit weiter.";
 

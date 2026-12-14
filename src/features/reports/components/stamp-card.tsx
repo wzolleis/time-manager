@@ -1,7 +1,6 @@
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {formatDayShort, formatDuration, formatTime} from "@shared/format";
 import {useTimeFormat} from "@/lib/use-time-format";
 import {localDay} from "@shared/time-rules";
@@ -9,8 +8,7 @@ import {TimeEntryCreateDialog} from "@features/reports/components/time-entry-cre
 import {useStampTime} from "@features/reports/use-cases/use-stamp-time";
 import {Muted} from "@/components/text/muted";
 import {ErrorText} from "@/components/text/error-text";
-
-const NO_PROJECT = "none"; // Radix Select erlaubt keinen leeren String als Wert
+import {ProjectSelect} from "@features/reports/components/project-select";
 
 const formatSince = (iso: string) => {
     const date = new Date(iso);
@@ -20,7 +18,7 @@ const formatSince = (iso: string) => {
 
 export function StampCard() {
     const {currentUser, now, last, isIn, missing, projectName, projects, sickNotice, ...stamping} = useStampTime();
-    const [projectChoice, setProjectChoice] = useState(NO_PROJECT);
+    const [projectChoice, setProjectChoice] = useState<string | null>(null);
     const timeFormat = useTimeFormat();
 
     if (!currentUser) {
@@ -30,7 +28,7 @@ export function StampCard() {
     const stamp = () =>
         stamping.stamp({
             type: isIn ? "gehen" : "kommen",
-            projectId: projectChoice === NO_PROJECT ? null : projectChoice,
+            projectId: projectChoice,
         });
 
     return (
@@ -72,19 +70,7 @@ export function StampCard() {
                 ) : (
                     <>
                         {!isIn && (
-                            <Select value={projectChoice} onValueChange={setProjectChoice}>
-                                <SelectTrigger aria-label="Projekt wählen">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={NO_PROJECT}>Kein Projekt</SelectItem>
-                                    {projects?.map((p) => (
-                                        <SelectItem key={p.id} value={p.id}>
-                                            {p.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <ProjectSelect value={projectChoice} onChange={setProjectChoice} projects={projects} />
                         )}
 
                         <Button
