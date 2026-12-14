@@ -50,7 +50,8 @@ const SETTINGS = [
     {
         id: SKIP_WEEKEND_SETTING_ID,
         name: "Wochenende überspringen",
-        description: "Beim Blättern im Tagesbericht Samstage und Sonntage ohne Buchungen überspringen",
+        description:
+            "Samstage und Sonntage ohne Buchungen beim Blättern im Tagesbericht und im Wochenbericht überspringen",
         type: "boolean",
         unit: null,
         defaultValue: "true",

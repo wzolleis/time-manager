@@ -4,7 +4,7 @@ description: Der Wochenbericht lässt Samstage und Sonntage ohne Buchungen weg, 
 type: change
 changes: weekly-report, user-settings
 epics: report, einstellungen
-state: open
+state: resolved
 ---
 
 # Leeres Wochenende im Wochenbericht weglassen

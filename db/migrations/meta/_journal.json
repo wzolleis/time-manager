@@ -155,6 +155,13 @@
       "when": 1797241845776,
       "tag": "0021_user_setting_skip_weekend",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1797258552982,
+      "tag": "0022_user_setting_skip_weekend_description",
+      "breakpoints": true
     }
   ]
 }

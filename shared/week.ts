@@ -9,12 +9,16 @@ export const weekdayIndex = (day: Day): number => Temporal.PlainDate.from(day).d
 export const isWeekend = (day: Day): boolean => weekdayIndex(day) >= 5;
 
 /**
- * Der Tag nach (direction 1) oder vor (-1) day, beim Blättern im Tagesbericht. Mit skipWeekend zählen Samstage und
- * Sonntage nicht, die nicht in bookedDays stehen (features/use-case/today-report.md, Bedienung).
+ * Einstellung „Wochenende überspringen“: Mit skipWeekend zählen Samstage und Sonntage nicht, die nicht in
+ * bookedDays stehen (features/use-case/today-report.md und weekly-report.md)
  */
+export const isSkippedDay = (day: Day, skipWeekend: boolean, bookedDays: Set<Day>): boolean =>
+    skipWeekend && isWeekend(day) && !bookedDays.has(day);
+
+/** Der Tag nach (direction 1) oder vor (-1) day beim Blättern im Tagesbericht, ohne übersprungene Tage */
 export function stepDay(day: Day, direction: 1 | -1, skipWeekend: boolean, bookedDays: Set<Day>): Day {
     let next = addDays(day, direction);
-    while (skipWeekend && isWeekend(next) && !bookedDays.has(next)) next = addDays(next, direction);
+    while (isSkippedDay(next, skipWeekend, bookedDays)) next = addDays(next, direction);
     return next;
 }
 
