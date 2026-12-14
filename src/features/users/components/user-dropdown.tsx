@@ -9,7 +9,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {Factory, Info, KeyRound, LogOut, User as UserIcon, type LucideIcon} from "lucide-react";
+import {Factory, Info, LockKeyhole, LogOut, User as UserIcon, type LucideIcon} from "lucide-react";
 import {findNavigationItem} from "@/application/navigation/nav-utils";
 import type {NavItem} from "@/application/navigation/nav-items";
 import type {User} from "@shared/user";
@@ -78,7 +78,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({
                 <DropdownMenuCheckboxItem checked={industrialTime} onCheckedChange={setIndustrialTime}>
                     <Factory /> Industriezeit
                 </DropdownMenuCheckboxItem>
-                <MenuItem icon={KeyRound} label="Passwort ändern" onClick={onChangePassword} />
+                <MenuItem icon={LockKeyhole} label="Passwort ändern" onClick={onChangePassword} />
                 <MenuItem icon={Info} label="Version" onClick={onShowVersion} />
                 <DropdownMenuSeparator />
                 <MenuItem icon={LogOut} label="Log out" variant="destructive" onClick={onLogout} />

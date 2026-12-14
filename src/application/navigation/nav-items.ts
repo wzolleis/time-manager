@@ -1,6 +1,7 @@
 import {
     BaggageClaim,
     CalendarClock,
+    CalendarCog,
     CalendarDays,
     CalendarHeart,
     CalendarRange,
@@ -8,11 +9,13 @@ import {
     DatabaseBackup,
     Fingerprint,
     KeyRound,
+    KeySquare,
     LayoutDashboard,
     type LucideIcon,
     Parasol,
     RotateCcwClock,
     Settings,
+    SlidersHorizontal,
     Target,
     Thermometer,
     User,
@@ -133,7 +136,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     {
         id: "settings",
         label: "Einstellungen",
-        icon: Settings,
+        icon: SlidersHorizontal,
         to: "/admin/settings",
         menu: "admin-dashboard",
         children: [],
@@ -142,7 +145,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     {
         id: "holidays-admin",
         label: "Feiertage",
-        icon: CalendarHeart,
+        icon: CalendarCog,
         to: "/admin/holidays",
         menu: "admin-dashboard",
         children: [],
@@ -150,7 +153,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     {
         id: "api-tokens-admin",
         label: "Agent-Zugänge",
-        icon: KeyRound,
+        icon: KeySquare,
         to: "/admin/api-tokens",
         menu: "admin-dashboard",
         children: [],

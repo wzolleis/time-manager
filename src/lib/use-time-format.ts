@@ -1,49 +1,17 @@
 // src/lib/use-time-format.ts
 // Anzeige der Dauern in Stunden und Minuten oder in Industriezeit (features/use-case/industriezeit.md).
 // Die Einstellung liegt pro User im localStorage, nicht auf dem Server.
-import {useCallback, useSyncExternalStore} from "react";
+import {useCallback} from "react";
 import type {TimeFormat} from "@shared/format";
-import {useCurrentUser} from "@/lib/user-context";
+import {createUserStorage} from "@/lib/user-storage";
 
-const keyOf = (userId: string) => `time-manager:industriezeit:${userId}`;
-
-// Ohne localStorage (z. B. gesperrt im privaten Fenster) gilt die Einstellung nur bis zum Neuladen
-const fallback = new Map<string, boolean>();
-const listeners = new Set<() => void>();
-
-function read(userId: string): boolean {
-    try {
-        return localStorage.getItem(keyOf(userId)) === "1";
-    } catch {
-        return fallback.get(userId) ?? false;
-    }
-}
-
-function write(userId: string, on: boolean) {
-    try {
-        if (on) localStorage.setItem(keyOf(userId), "1");
-        else localStorage.removeItem(keyOf(userId));
-    } catch {
-        fallback.set(userId, on);
-    }
-    listeners.forEach((l) => l());
-}
-
-function subscribe(listener: () => void) {
-    listeners.add(listener);
-    window.addEventListener("storage", listener); // Umschalten in einem anderen Tab
-    return () => {
-        listeners.delete(listener);
-        window.removeEventListener("storage", listener);
-    };
-}
+const useIndustrialTimeStorage = createUserStorage("industriezeit");
 
 /** Ist die Industriezeit für den angemeldeten User an? Mit Funktion zum Umschalten. */
 export function useIndustrialTime(): [boolean, (on: boolean) => void] {
-    const userId = useCurrentUser().currentUser.id;
-    const on = useSyncExternalStore(subscribe, () => read(userId));
-    const setOn = useCallback((value: boolean) => write(userId, value), [userId]);
-    return [on, setOn];
+    const [value, setValue] = useIndustrialTimeStorage();
+    const setOn = useCallback((on: boolean) => setValue(on ? "1" : null), [setValue]);
+    return [value === "1", setOn];
 }
 
 /** Das Format der Dauern für formatDuration, formatDifference und formatOffset */

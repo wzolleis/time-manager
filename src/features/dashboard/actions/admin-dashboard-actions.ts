@@ -1,4 +1,4 @@
-import {CalendarHeart, DatabaseBackup, KeyRound, Settings, User} from "lucide-react";
+import {CalendarCog, DatabaseBackup, KeySquare, SlidersHorizontal, User} from "lucide-react";
 import type {DashboardAction} from "@/components/dashboard-action/types";
 
 // Die Seiten unter /admin, die in keinem Menü stehen (menu: "admin-dashboard" in nav-items.ts)
@@ -9,7 +9,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Einstellungen",
         description: "Einstellungen, die für alle User gelten",
         label: "Zu den Einstellungen",
-        icon: Settings,
+        icon: SlidersHorizontal,
         to: "/admin/settings",
     },
     {
@@ -27,7 +27,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Feiertage",
         description: "Feiertage für alle User pflegen",
         label: "Zu den Feiertagen",
-        icon: CalendarHeart,
+        icon: CalendarCog,
         to: "/admin/holidays",
     },
     {
@@ -36,7 +36,7 @@ export const adminDashboardActions: DashboardAction[] = [
         title: "Agent-Zugänge",
         description: "Agent-Zugänge aller User einsehen und widerrufen",
         label: "Zu den Agent-Zugängen",
-        icon: KeyRound,
+        icon: KeySquare,
         to: "/admin/api-tokens",
     },
     {

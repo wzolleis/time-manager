@@ -1,9 +1,23 @@
 import {CalendarClock, CalendarDays, LogOut, Settings} from "lucide-react";
-import type {DashboardAction} from "@/components/dashboard-action/types";
+import type {ConfirmAction, DashboardAction} from "@/components/dashboard-action/types";
 
 export const LOGOUT_ACTION_ID = "logout";
 
-// Fest vorgegeben, bis der User die Aktionen selbst auswählen kann. Die Reihenfolge ist die Reihenfolge der Anzeige.
+// Abmelden mit Nachfrage, auch in der Action-Bar
+export const LOGOUT_ACTION: ConfirmAction = {
+    id: LOGOUT_ACTION_ID,
+    kind: "confirm",
+    title: "Abmelden",
+    description: "Beendet deine Sitzung auf diesem Gerät",
+    label: "Abmelden",
+    icon: LogOut,
+    confirmTitle: "Abmelden?",
+    confirmText: "Du wirst auf diesem Gerät abgemeldet.",
+    confirmLabel: "Abmelden",
+};
+
+// Die Karten des User Dashboards, fest vorgegeben. Die Reihenfolge ist die Reihenfolge der Anzeige.
+// Die Action-Bar hat ihren eigenen Katalog (application/navigation/action-bar-items.ts).
 export const userDashboardActions: DashboardAction[] = [
     {
         id: "reports-daily",
@@ -32,15 +46,5 @@ export const userDashboardActions: DashboardAction[] = [
         icon: Settings,
         to: "/user/settings",
     },
-    {
-        id: LOGOUT_ACTION_ID,
-        kind: "confirm",
-        title: "Abmelden",
-        description: "Beendet deine Sitzung auf diesem Gerät",
-        label: "Abmelden",
-        icon: LogOut,
-        confirmTitle: "Abmelden?",
-        confirmText: "Du wirst auf diesem Gerät abgemeldet.",
-        confirmLabel: "Abmelden",
-    },
+    LOGOUT_ACTION,
 ];

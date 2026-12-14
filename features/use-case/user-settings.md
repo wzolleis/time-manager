@@ -29,8 +29,11 @@ Die Seite hat mehrere Abschnitte, jeder mit einer eigenen Tabelle:
    * Status = „aktuell“, „geplant“ oder „abgelaufen“ (siehe [Regeln](#regeln))
 
    Je Wert gibt es eine Zeile, also auch für ältere und geplante Werte. Der Default steht zuerst.
+3. **„Action-Bar“** unten: welche Aktionen die Action-Bar zeigt und in welcher Reihenfolge. Die Auswahl ist keine
+   Einstellung auf dem Server, sie gilt nur auf diesem Gerät. Beschrieben in `action-bar.md`, Abschnitt
+   „Konfiguration“.
 
-Alle Tabellen haben rechts die Aktionen der Zeile.
+Die Tabellen haben rechts die Aktionen der Zeile.
 
 ## Einstellungsmöglichkeiten
 
@@ -160,7 +163,8 @@ Verstöße gegen eine Regel liefern die Meldung der Regel zurück.
   als „geplant“. Ab morgen rechnen Berichte und Urlaubsplanung mit dem Default, davor mit dem eigenen Wert.
 - Ohne eigenen Wert ist „Auf Default zurücksetzen“ gesperrt; „Default“ ohne eigenen Wert am Tag davor wird
   abgelehnt.
-- Die Seite zeigt die Abschnitte „Allgemein“, „Soll“ und „Urlaubstage“, jeder mit eigener Tabelle.
+- Die Seite zeigt die Abschnitte „Allgemein“, „Soll“ und „Urlaubstage“, jeder mit eigener Tabelle, darunter den
+  Abschnitt „Action-Bar“.
 - `Action Bar` steht ohne eigenen Wert als „Ja“ in einer Zeile unter „Allgemein“. Ändern auf „Nein“ braucht kein „gültig ab“,
   die Zeile zeigt sofort „Nein“; ein zweiter Wert überschreibt den ersten. Werte außer `true` und `false` werden
   abgelehnt.

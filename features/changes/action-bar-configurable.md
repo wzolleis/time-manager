@@ -4,7 +4,7 @@ description: Der User wählt selbst, welche Aktionen die Action-Bar in welcher R
 type: change
 changes: action-bar, user-settings
 epics: navigation, einstellungen
-state: open
+state: resolved
 ---
 
 # Action-Bar selbst einrichten

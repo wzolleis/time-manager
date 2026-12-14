@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import {describe, expect, it, vi} from "vitest";
 import {fireEvent, screen, within} from "@testing-library/react";
-import {USER_ROLE_ID} from "@shared/role";
+import {ADMIN_ROLE_ID, USER_ROLE_ID} from "@shared/role";
 import {SHOW_ACTION_BAR_SETTING_ID} from "@shared/user-setting";
 import {renderApp} from "@/tests/render-app";
-import {mockFetch, TEST_USER, userPath} from "@/tests/test-utils";
+import {calls, fakeToday, mockFetch, TEST_USER, userPath, type MockRequest} from "@/tests/test-utils";
 
 const USER = {...TEST_USER, roleIds: [USER_ROLE_ID]};
 
@@ -114,5 +114,121 @@ describe("Action-Bar", () => {
 
         fireEvent.click(within(dialog).getByRole("button", {name: "Abmelden"}));
         await vi.waitFor(() => expect(calledPaths()).toContain("/api/auth/logout"));
+    });
+});
+
+/** Auswahl, wie sie die Einstellungsseite im localStorage speichert */
+const storeSelection = (ids: string[]) =>
+    localStorage.setItem(`time-manager:action-bar:${USER.id}`, JSON.stringify(ids));
+const labelsIn = (bar: HTMLElement) =>
+    [...bar.querySelectorAll("a, button")].map((el) => el.getAttribute("aria-label"));
+
+describe("Action-Bar mit eigener Auswahl", () => {
+    it("zeigt die gewählten Aktionen in ihrer Reihenfolge", async () => {
+        storeSelection(["reports-monthly", "industrial-time", "reports-daily"]);
+        mockApi({settings: [BAR_SETTING], values: []});
+        renderPage();
+
+        expect(labelsIn(await findBar())).toEqual(["Monat", "Industriezeit", "Heute"]);
+    });
+
+    it("zeigt Aktionen der Administration nur mit der Rolle", async () => {
+        storeSelection(["backups", "reports-daily"]);
+        mockApi({settings: [BAR_SETTING], values: []});
+        renderPage();
+
+        expect(labelsIn(await findBar())).toEqual(["Heute"]);
+    });
+
+    it("zeigt mit der Rolle Administrator auch die Aktionen der Administration", async () => {
+        storeSelection(["backups", "reports-daily"]);
+        mockFetch({
+            "/api/auth/me": {...USER, roleIds: [USER_ROLE_ID, ADMIN_ROLE_ID]},
+            [userPath("settings")]: {settings: [BAR_SETTING], values: []},
+        });
+        renderPage();
+
+        expect(labelsIn(await findBar())).toEqual(["Backups", "Heute"]);
+    });
+
+    it("legt, was nicht in die Breite passt, ins Menü „Weitere Aktionen“", async () => {
+        vi.stubGlobal("innerWidth", 320); // 6 Buttons
+        storeSelection([
+            "reports-daily",
+            "reports-weekly",
+            "reports-monthly",
+            "reports-yearly",
+            "vacations",
+            "projects",
+            "version",
+        ]);
+        mockApi({settings: [BAR_SETTING], values: []});
+        renderPage();
+
+        const bar = await findBar();
+        expect(labelsIn(bar)).toEqual(["Heute", "Woche", "Monat", "Jahr", "Urlaube", "Weitere Aktionen"]);
+
+        fireEvent.keyDown(within(bar).getByRole("button", {name: "Weitere Aktionen"}), {key: "Enter"});
+        const menu = await screen.findByRole("menu");
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent?.trim()),
+        ).toEqual(["Projekte", "Version"]);
+    });
+
+    it("schaltet die Industriezeit ohne Nachfrage um", async () => {
+        storeSelection(["industrial-time"]);
+        mockApi({settings: [BAR_SETTING], values: []});
+        renderPage();
+
+        const toggle = within(await findBar()).getByRole("button", {name: "Industriezeit"});
+        expect(toggle.getAttribute("aria-pressed")).toBe("false");
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    });
+});
+
+describe("Stempeln in der Action-Bar", () => {
+    const kommen = (bookedAt: string) => ({id: "k", userId: USER.id, type: "kommen", bookedAt, projectId: null});
+
+    // Gestempelte Buchungen bleiben in entries, damit sie nach dem Neuladen noch da sind
+    const mockStamping = (entries: unknown[]) =>
+        mockFetch({
+            "/api/auth/me": USER,
+            [userPath("settings")]: {settings: [BAR_SETTING], values: []},
+            [userPath("time-entries")]: ({method, body}: MockRequest) => {
+                if (method !== "POST") return entries;
+                const saved = {id: `neu-${entries.length}`, userId: USER.id, projectId: null, ...body};
+                entries.push(saved);
+                return Response.json(saved, {status: 201});
+            },
+        });
+
+    it("fragt vor dem Kommen nach und stempelt erst nach der Bestätigung", async () => {
+        fakeToday("2026-10-14T08:12:00");
+        storeSelection(["stamp"]);
+        const fetchMock = mockStamping([]);
+        renderPage();
+
+        fireEvent.click(await within(await findBar()).findByRole("button", {name: "Kommen"}));
+        const dialog = await screen.findByRole("alertdialog");
+        expect(within(dialog).getByText("Kommen um 08:12?")).toBeTruthy();
+        expect(within(dialog).getByRole("combobox", {name: "Projekt wählen"})).toBeTruthy();
+        expect(calls(fetchMock, "POST")).toHaveLength(0);
+
+        fireEvent.click(within(dialog).getByRole("button", {name: "Kommen"}));
+        await vi.waitFor(() => expect(calls(fetchMock, "POST")[0]?.body).toMatchObject({type: "kommen"}));
+        expect(await within(await findBar()).findByRole("button", {name: "Gehen"})).toBeTruthy();
+    });
+
+    it("führt zum Tagesbericht, wenn das Gehen eines früheren Tages fehlt", async () => {
+        fakeToday("2026-10-14T08:12:00");
+        storeSelection(["stamp"]);
+        mockStamping([kommen("2026-10-13T06:00:00.000Z")]);
+        renderPage();
+
+        const link = await within(await findBar()).findByRole("link", {name: "Gehen nachtragen"});
+        expect(link.getAttribute("href")).toBe("/user/reports/daily");
     });
 });
