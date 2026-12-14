@@ -73,9 +73,7 @@ export function ReportWeekly({anchor}: {anchor: Day}) {
     // Blättern ändert die Adresse, der Zurück-Button des Browsers springt dann zur vorherigen Woche
     const setAnchor = (day: Day) => navigate({to: "/user/reports/weekly/$week", params: {week: isoWeekId(day)}});
 
-    const rows: DayRow[] = totals.days.map((d) => ({...d, isToday: d.day === today}));
-    const first = totals.days[0].day;
-    const last = totals.days[totals.days.length - 1].day;
+    const rows: DayRow[] = report.rows.map((d) => ({...d, isToday: d.day === today}));
     // Jeder Urlaubs-, Feier- und Krankheitstag an einem Arbeitstag senkt das Wochensoll um ein Tagessoll
     const vacationDays = rows.filter((r) => r.kind === "vacation").length;
     const holidayDays = rows.filter((r) => r.kind === "holiday").length;
@@ -96,7 +94,8 @@ export function ReportWeekly({anchor}: {anchor: Day}) {
                 description={
                     <>
                         {currentUser.name} · KW {report.week}/{report.year} ·{" "}
-                        {formatDayMonth(localDayRange(first).start)} – {formatDayMonth(localDayRange(last).start)}
+                        {formatDayMonth(localDayRange(report.firstDay).start)} –{" "}
+                        {formatDayMonth(localDayRange(report.lastDay).start)}
                     </>
                 }
             />

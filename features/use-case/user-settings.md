@@ -1,6 +1,6 @@
 ---
 name: user-settings
-description: Der User passt das Verhalten der Anwendung mit seinen Einstellungen an (Soll pro Tag, Urlaubstage pro Jahr, Action-Bar anzeigen, Wochenende im Tagesbericht überspringen). Jeder Wert gilt ab einem Tag, ältere Werte gelten für die Vergangenheit weiter. Einstellungen ohne Historie gelten sofort.
+description: Der User passt das Verhalten der Anwendung mit seinen Einstellungen an (Soll pro Tag, Urlaubstage pro Jahr, Action-Bar anzeigen, leeres Wochenende in Tages- und Wochenbericht überspringen). Jeder Wert gilt ab einem Tag, ältere Werte gelten für die Vergangenheit weiter. Einstellungen ohne Historie gelten sofort.
 type: story
 epics: zeiterfassung, einstellungen
 state: resolved
@@ -39,7 +39,7 @@ Alle Tabellen haben rechts die Aktionen der Zeile.
 | Soll        | number | hour    | 8       | ein Tag          | ganze Zahl 1–10   | Die Anzahl der Stunden, die pro Tag gearbeitet wird. Das heißt auch Soll.   |
 | Urlaubstage | number | day     | 30      | 1. Januar        | ganze Zahl ≥ 0    | Die Anzahl der Urlaubstage pro Jahr                                          |
 | Action Bar | boolean | –   | true    | sofort           | `true`, `false`   | Zeige die Action-Bar an (`action-bar.md`)                                    |
-| Wochenende überspringen | boolean | – | true | sofort        | `true`, `false`   | Beim Blättern im Tagesbericht Samstage und Sonntage ohne Buchungen überspringen (`today-report.md`) |
+| Wochenende überspringen | boolean | – | true | sofort        | `true`, `false`   | Samstage und Sonntage ohne Buchungen beim Blättern im Tagesbericht und im Wochenbericht überspringen (`today-report.md`, `weekly-report.md`) |
 
 Hat der User keine eigenen Werte eingetragen, wird der Default angezeigt. Der Default hat kein „gültig ab“, er gilt ab dem ersten Eintrag in der Zeiterfassung.
 

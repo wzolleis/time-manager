@@ -37,7 +37,11 @@ dessen `use-case.md` lesen.
 
 ### Zeilen: eine pro Tag
 
-Angezeigt werden die sieben Tage der Woche, Montag bis Sonntag (`weekDays`). Spalten:
+Angezeigt werden die Tage der Woche, Montag bis Sonntag (`weekDays`). Mit der Einstellung „Wochenende
+überspringen“ (`user-settings.md`, Default „Ja“) fehlen Samstage und Sonntage ohne Buchung (`isSkippedDay`), der
+heutige Tag steht immer da, denn heute kann noch eine Buchung dazukommen. Ein leerer Wochenendtag hat weder Soll
+noch Arbeitszeit, Kennzahlen und Summen bleiben deshalb gleich. Solange Einstellungen oder Buchungen nicht
+geladen sind, gilt der Default und das Wochenende als leer. Spalten:
 
 | Spalte      | Inhalt                                                                      |
 |-------------|-----------------------------------------------------------------------------|
@@ -108,7 +112,7 @@ der Mittwoch noch offen ist), Differenz −4 Std („gegen das Soll bis heute“
 ## Bedienung
 
 - Überschrift „Wochenbericht“. Darunter der Name des Users, die Woche und ihre Tage, z. B.
-  „KW 43/2026 · 19.10. – 25.10.“.
+  „KW 43/2026 · 19.10. – 25.10.“, immer Montag bis Sonntag, auch wenn Zeilen fehlen.
 - Navigation:
   - Pfeil „Vorherige Woche“ (←) und Pfeil „Nächste Woche“ (→)
   - Button „Diese Woche“: springt zur laufenden Woche, deaktiviert, solange sie angezeigt wird
@@ -140,8 +144,9 @@ der Mittwoch noch offen ist), Differenz −4 Std („gegen das Soll bis heute“
 - `../../shared/time-report.test.ts`, `describe("weekTotals")`: Differenz mitten in der Woche gegen das
   Soll bis heute, keine Differenz für künftige und freie Tage, Wochensoll an Urlaubs- und Feiertagen;
   dazu „Buchungen an Krankheitstagen“ und „Beginn der Zeiterfassung im Bericht“
-- `../../shared/week.test.ts`: `weekDays`, `isoWeek` (auch über den Jahreswechsel)
+- `../../shared/week.test.ts`: `weekDays`, `isoWeek` (auch über den Jahreswechsel), `isSkippedDay`
 - `../../shared/target-hours.test.ts`: `targetMs` und `dayKind`
 - **Routing:** `"/user/reports/weekly": "Wochenbericht"` in `../../src/tests/routes.test.tsx`
 - `../../src/features/reports/components/report-weekly.test.tsx`: Hinweis „krank“ und Zahl der
-  Krankheitstage beim Soll, Feiertag in einer Krankmeldung zeigt den Feiertag
+  Krankheitstage beim Soll, Feiertag in einer Krankmeldung zeigt den Feiertag; „Wochenende überspringen“ mit
+  leerem und gebuchtem Samstag, mit dem Wert „Nein“ und mit heute als leerem Samstag

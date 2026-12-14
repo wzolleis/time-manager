@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {beforeEach, describe, expect, it} from "vitest";
 import {fireEvent, screen, waitFor} from "@testing-library/react";
+import {SKIP_WEEKEND_SETTING_ID} from "@shared/user-setting";
 import {renderApp} from "@/tests/render-app";
 import {fakeToday, mockFetch, TEST_USER as USER, userPath} from "@/tests/test-utils";
 
@@ -12,9 +13,10 @@ const ENTRIES = [
 // Montag und Dienstag der KW 42/2026
 const SICK = {id: "s", userId: USER.id, startDate: "2026-10-12", endDate: "2026-10-13", note: null};
 
-function mockApi(data: {holidays?: unknown[]} = {}) {
+function mockApi(data: {holidays?: unknown[]; entries?: unknown[]; settings?: unknown} = {}) {
     mockFetch({
-        [userPath("time-entries")]: ENTRIES,
+        [userPath("time-entries")]: [...ENTRIES, ...(data.entries ?? [])],
+        ...(data.settings ? {[userPath("settings")]: data.settings} : {}),
         [userPath("sick-leaves")]: [SICK],
         [userPath("holidays")]: data.holidays ?? [],
     });
@@ -61,5 +63,54 @@ describe("Wochenbericht", () => {
         renderPage("/user/reports/weekly/2026-W54");
         expect(await screen.findByRole("alert")).toBeTruthy();
         expect(screen.getByRole("link", {name: "Zur aktuellen Woche"})).toBeTruthy();
+    });
+});
+
+describe("Wochenende überspringen", () => {
+    // KW 42/2026: Samstag 17.10., Sonntag 18.10.
+    const dayLinks = async () => {
+        await screen.findByRole("link", {name: /12\.10\./});
+        return screen.getAllByRole("link", {name: /\d\d\.10\./}).map((l) => l.textContent?.match(/\d\d\.10\./)?.[0]);
+    };
+    const WEEKDAYS = ["12.10.", "13.10.", "14.10.", "15.10.", "16.10."];
+
+    it("lässt ohne eigenen Wert das leere Wochenende weg, der Kopf zeigt die ganze Woche", async () => {
+        mockApi();
+        renderPage();
+        expect(await dayLinks()).toEqual(WEEKDAYS);
+        expect(screen.getByText(/12\.10\. – 18\.10\./)).toBeTruthy();
+    });
+
+    it("zeigt einen gebuchten Samstag", async () => {
+        const kommen = {
+            id: "3",
+            userId: USER.id,
+            type: "kommen",
+            bookedAt: "2026-10-17T08:00:00.000Z",
+            projectId: null,
+        };
+        mockApi({entries: [kommen]});
+        renderPage();
+        expect(await dayLinks()).toEqual([...WEEKDAYS, "17.10."]);
+    });
+
+    it("zeigt mit dem Wert „Nein“ alle sieben Tage", async () => {
+        const value = {
+            id: "v",
+            userId: USER.id,
+            settingId: SKIP_WEEKEND_SETTING_ID,
+            value: "false",
+            validFrom: "2026-10-01",
+        };
+        mockApi({settings: {settings: [], values: [value]}});
+        renderPage();
+        expect(await dayLinks()).toEqual([...WEEKDAYS, "17.10.", "18.10."]);
+    });
+
+    it("zeigt heute auch als leeren Samstag", async () => {
+        fakeToday("2026-10-17T12:00:00");
+        mockApi();
+        renderPage();
+        expect(await dayLinks()).toEqual([...WEEKDAYS, "17.10."]);
     });
 });

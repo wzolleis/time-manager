@@ -6,6 +6,7 @@ import {
     addMonths,
     isoWeek,
     isoWeekId,
+    isSkippedDay,
     isValidMonth,
     isValidYear,
     isWeekend,
@@ -161,6 +162,21 @@ describe("isValidMonth", () => {
         expect(isValidMonth("2026-13")).toBe(false);
         expect(isValidMonth("2026-1")).toBe(false);
         expect(isValidMonth("2026-10-01")).toBe(false);
+    });
+});
+
+describe("isSkippedDay", () => {
+    const saturday = day("2026-10-17");
+
+    it("überspringt einen leeren Samstag oder Sonntag", () => {
+        expect(isSkippedDay(saturday, true, new Set())).toBe(true);
+        expect(isSkippedDay(day("2026-10-18"), true, new Set())).toBe(true);
+    });
+
+    it("zeigt Werktage, gebuchte Wochenendtage und ohne Einstellung alle Tage", () => {
+        expect(isSkippedDay(day("2026-10-16"), true, new Set())).toBe(false);
+        expect(isSkippedDay(saturday, true, new Set([saturday]))).toBe(false);
+        expect(isSkippedDay(saturday, false, new Set())).toBe(false);
     });
 });
 

@@ -8,15 +8,15 @@ import {useTimeEntries} from "@/views/time-entries";
 import {useVacations} from "@/views/vacations";
 import {useUserSettings} from "@/views/user-settings";
 import {localDay} from "@shared/time-rules";
-import {SOLL_SETTING_ID} from "@shared/user-setting";
-import {historyOf} from "@shared/user-setting-rules";
+import {SKIP_WEEKEND_SETTING_ID, SOLL_SETTING_ID} from "@shared/user-setting";
+import {booleanSettingOf, historyOf} from "@shared/user-setting-rules";
 
 // Immer dieselbe leere Liste, solange nichts geladen ist: die useMemo der Berichte rechnen sonst bei jedem Rendern neu
 const NONE: never[] = [];
 
 /**
  * Die Daten, aus denen die Berichte des angemeldeten Users rechnen: Buchungen, Urlaube, Feiertage,
- * Krankmeldungen und die History des Solls, dazu der Ladezustand dieser Abfragen.
+ * Krankmeldungen, die History des Solls und „Wochenende überspringen“, dazu der Ladezustand dieser Abfragen.
  */
 export function useReportData() {
     const {currentUser} = useCurrentUser();
@@ -31,6 +31,7 @@ export function useReportData() {
 
     const soll = useMemo(() => historyOf(settings.data, SOLL_SETTING_ID), [settings.data]);
     const bookings = useMemo(() => (entries.data ?? NONE).map(toBooking), [entries.data]);
+    const bookedDays = useMemo(() => new Set(bookings.map((b) => localDay(b.bookedAt))), [bookings]);
 
     return {
         currentUser,
@@ -42,6 +43,9 @@ export function useReportData() {
         holidays: holidays.data ?? NONE,
         sickLeaves: sickLeaves.data ?? NONE,
         soll,
+        // Einstellung „Wochenende überspringen“, bis zum Laden der Default
+        skipWeekend: booleanSettingOf(settings.data, SKIP_WEEKEND_SETTING_ID),
+        bookedDays, // die Tage mit mindestens einer Buchung
         isPending:
             entries.isPending ||
             vacations.isPending ||
