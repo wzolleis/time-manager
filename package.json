@@ -48,7 +48,7 @@
     "@tanstack/react-router-devtools": "^1.167.2",
     "@tanstack/react-table": "^9.2.8",
     "age-encryption": "0.3.1",
-    "basic-ftp": "6.2.3",
+    "basic-ftp": "6.2.6",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
@@ -103,5 +103,10 @@
       "eslint --fix"
     ],
     "*.{json,css,html}": "prettier --write"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "esbuild": false,
+    "simple-git-hooks": false
   }
 }
