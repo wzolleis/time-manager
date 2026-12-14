@@ -252,6 +252,34 @@ wt_step "Unbekannter User wird abgelehnt" 400 "existiert nicht" POST "/api/users
 
 wt_step "Ungültige Zeit wird abgelehnt" 400 "" POST $ENTRY "$(booking kommen kein-datum)"
 
+# --- Tag zusammenfassen (11.06.2026, nach allen Buchungen, am Ende wieder gelöscht) ---
+# Die Fälle der Berechnung prüft planMergeDay in shared/time-rules.test.ts
+
+wt_step "kommen 08:00 am 11.06. anlegen" 201 '"type":"kommen"' POST $ENTRY "$(booking kommen 2026-06-11T06:00:00Z)"
+wt_step "gehen 10:00 anlegen" 201 '"type":"gehen"' POST $ENTRY "$(booking gehen 2026-06-11T08:00:00Z)"
+wt_step "kommen 10:15 anlegen" 201 '"type":"kommen"' POST $ENTRY "$(booking kommen 2026-06-11T08:15:00Z)"
+wt_step "gehen 12:00 anlegen" 201 '"type":"gehen"' POST $ENTRY "$(booking gehen 2026-06-11T10:00:00Z)"
+wt_step "kommen 12:30 anlegen (offen)" 201 '"type":"kommen"' POST $ENTRY "$(booking kommen 2026-06-11T10:30:00Z)"
+
+wt_step "Tag mit offenem Kommen zusammenfassen wird abgelehnt" 422 "Erst das Gehen" POST $ENTRY \
+  '{"mergeDay":"2026-06-11"}'
+
+wt_step "gehen 15:00 anlegen" 201 '"type":"gehen"' POST $ENTRY "$(booking gehen 2026-06-11T13:00:00Z)"
+
+# 6:15 h Arbeit, 45 min Pause, die längste beginnt um 12:00: 08:00–11:45, 12:30–15:00
+wt_step "Tag mit drei Paaren zusammenfassen" 200 '"bookedAt":"2026-06-11T09:45:00.000Z"' POST $ENTRY \
+  '{"mergeDay":"2026-06-11"}'
+MERGED=$(printf '%s' "$WT_BODY" | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
+MERGED_K1=$(printf '%s\n' "$MERGED" | sed -n 1p)
+MERGED_K2=$(printf '%s\n' "$MERGED" | sed -n 3p)
+
+# Nur noch zwei Paare: ein zweites Zusammenfassen wird nicht mehr angeboten
+wt_step "Tag mit zwei Paaren zusammenfassen wird abgelehnt" 422 "drei Buchungspaaren" POST $ENTRY \
+  '{"mergeDay":"2026-06-11"}'
+
+wt_step "Zweites Paar des 11.06. löschen" 204 "" DELETE "$ENTRY/$MERGED_K2?pair=true"
+wt_step "Erstes Paar des 11.06. löschen" 204 "" DELETE "$ENTRY/$MERGED_K1?pair=true"
+
 # --- Projektzuordnung ------------------------------------------------------
 
 wt_step "Projekt einer Buchung zuordnen" 200 "\"projectId\":\"$PROJECT_ID\"" \
@@ -693,6 +721,25 @@ mcp_error_step "Ganzer Tag mit mehr als 10 h" "$MCP_TOKEN" "höchstens 10 Stunde
   '{"day":"2026-06-17","workMinutes":660}'
 mcp_step "Nichts gebucht am 17.06." "$MCP_TOKEN" "Keine Buchungen" list_time_entries \
   '{"from":"2026-06-17","to":"2026-06-17"}'
+
+# Tag zusammenfassen am 19.06.: 08:00–10:00, 10:15–12:00, 12:30–15:00 ergibt 08:00–11:45, 12:30–15:00
+for b in kommen:08:00 gehen:10:00 kommen:10:15 gehen:12:00 kommen:12:30; do
+  mcp_step "${b%%:*} 19.06. ${b#*:} nachtragen" "$MCP_TOKEN" "\"time\":\"${b#*:}\"" add_time_entry \
+    "{\"type\":\"${b%%:*}\",\"day\":\"2026-06-19\",\"time\":\"${b#*:}\"}"
+done
+mcp_error_step "Zusammenfassen bei offenem Kommen" "$MCP_TOKEN" "Erst das Gehen zum Kommen um 12:30 buchen" \
+  merge_time_entry_day '{"day":"2026-06-19"}'
+mcp_step "gehen 19.06. 15:00 nachtragen" "$MCP_TOKEN" '"time":"15:00"' add_time_entry \
+  '{"type":"gehen","day":"2026-06-19","time":"15:00"}'
+mcp_step "Vorschau des Zusammenfassens" "$MCP_TOKEN" "Vorschau, nichts gespeichert: am Fr., 19.06.: 08:00–11:45, 12:30–15:00" \
+  merge_time_entry_day '{"day":"2026-06-19","preview":true}'
+mcp_step "Die Vorschau ändert nichts" "$MCP_TOKEN" "10:15" list_time_entries '{"from":"2026-06-19","to":"2026-06-19"}'
+mcp_step "Tag zusammenfassen" "$MCP_TOKEN" "Zusammengefasst am Fr., 19.06.: 08:00–11:45, 12:30–15:00" \
+  merge_time_entry_day '{"day":"2026-06-19"}'
+mcp_step "Der Tag hat zwei Paare" "$MCP_TOKEN" "Arbeit 6 Std 15 Min · Pause 45 Min" \
+  get_daily_report '{"day":"2026-06-19"}'
+mcp_error_step "Zweites Zusammenfassen wird abgelehnt" "$MCP_TOKEN" "drei Buchungspaaren" \
+  merge_time_entry_day '{"day":"2026-06-19"}'
 
 WT_COOKIES="$TEST_COOKIES"
 wt_step "'vitest' widerruft das Token" 204 "" DELETE "$TOK/$MCP_TOKEN_ID"

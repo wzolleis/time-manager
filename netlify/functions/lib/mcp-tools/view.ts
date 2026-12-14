@@ -82,8 +82,8 @@ export const entryText = (e: EntryView): string =>
  * Die neuen Buchungen eines Zeitraums (nach Zeit sortiert, abwechselnd Kommen und Gehen) in einem Satz, mit der
  * dafür eingeplanten Pause: "am Mo., 26.10.: 08:00–14:00, 14:30–16:30 (8 Std Arbeit, 30 Min Pause, Alpha)"
  */
-export function workDayText(entries: EntryView[], pauseMinutes: number): string {
-    const pairs: [EntryView, EntryView][] = [];
+export function workDayText(entries: Omit<EntryView, "id">[], pauseMinutes: number): string {
+    const pairs: [Omit<EntryView, "id">, Omit<EntryView, "id">][] = [];
     for (let i = 0; i + 1 < entries.length; i += 2) pairs.push([entries[i], entries[i + 1]]);
     const work = pairs.reduce((sum, [from, to]) => sum + Date.parse(to.bookedAt) - Date.parse(from.bookedAt), 0);
     const details = [

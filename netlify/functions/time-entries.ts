@@ -2,7 +2,12 @@
 import type {Config, Context} from "@netlify/functions";
 import {z} from "zod";
 import {hasDbCode} from "./lib/db-errors";
-import {TimeEntryCreateSchema, TimeEntryDayCreateSchema, TimeEntryUpdateSchema} from "@shared/time-entry";
+import {
+    TimeEntryCreateSchema,
+    TimeEntryDayCreateSchema,
+    TimeEntryMergeDaySchema,
+    TimeEntryUpdateSchema,
+} from "@shared/time-entry";
 import {withTiming} from "./lib/timing";
 
 import {IdSchema, isRoutePath, notFound, pathParams} from "./lib/id";
@@ -18,6 +23,7 @@ import {
     deleteEntry,
     getEntry,
     listEntries,
+    mergeDay,
 } from "./lib/time-entries-store";
 
 const ListQuerySchema = z.object({
@@ -49,6 +55,11 @@ const handler = async (req: Request, _context: Context, session: Session) => {
 
             if (req.method === "POST") {
                 const body = await readBody(req);
+                // Mit mergeDay: die Buchungen des Tages zu zwei Paaren zusammenfassen, Antwort die neuen Buchungen
+                if (typeof body === "object" && body !== null && "mergeDay" in body) {
+                    const {mergeDay: day} = TimeEntryMergeDaySchema.parse(body);
+                    return Response.json((await mergeDay(userId, day)).entries);
+                }
                 // Mit workMinutes ein Zeitraum, sonst eine einzelne Buchung
                 if (typeof body === "object" && body !== null && "workMinutes" in body) {
                     const day = TimeEntryDayCreateSchema.parse(body);

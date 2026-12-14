@@ -6,6 +6,18 @@ import type {DayKind} from "./target-hours";
 export const formatTime = (d: Date | string) =>
     new Date(d).toLocaleTimeString("de-DE", {timeZone: TZ, hour: "2-digit", minute: "2-digit"});
 
+/**
+ * Die Arbeitszeiten aus Buchungen (nach Zeit sortiert, Kommen, Gehen, …) als "08:00–11:45, 12:40–17:00".
+ * Ein offenes Kommen am Ende erscheint nicht.
+ */
+export const formatWorkPeriods = (bookings: {bookedAt: Date}[]) => {
+    const pairs: string[] = [];
+    for (let i = 0; i + 1 < bookings.length; i += 2) {
+        pairs.push(`${formatTime(bookings[i].bookedAt)}–${formatTime(bookings[i + 1].bookedAt)}`);
+    }
+    return pairs.join(", ");
+};
+
 export const formatDate = (d: Date | number | string) =>
     new Date(d).toLocaleDateString("de-DE", {
         timeZone: TZ,

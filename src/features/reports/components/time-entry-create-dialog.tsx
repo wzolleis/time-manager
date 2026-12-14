@@ -3,7 +3,7 @@ import {type Day, toDay} from "@shared/date-schemas";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {formatDuration, formatTime} from "@shared/format";
+import {formatDuration, formatWorkPeriods, formatTime} from "@shared/format";
 import {useProjects} from "@/views/projects";
 import {localDay, WORK_DAY_START} from "@shared/time-rules";
 import {useAddTimeEntry} from "@features/reports/use-cases/use-add-time-entry";
@@ -232,10 +232,7 @@ export function TimeEntryCreateDialog({
 
                     {preview.length > 0 && (
                         <Muted>
-                            Buchungen:{" "}
-                            {pairs(preview)
-                                .map(([from, to]) => `${formatTime(from)}–${formatTime(to)}`)
-                                .join(", ")}
+                            Buchungen: {formatWorkPeriods(preview)}
                             {pauseMinutes > 0 && `, Pause ${formatDuration(pauseMinutes * 60_000)}`}
                         </Muted>
                     )}
@@ -246,11 +243,4 @@ export function TimeEntryCreateDialog({
             {problem && <ErrorText alert={false}>{problem}</ErrorText>}
         </FormDialog>
     );
-}
-
-// Kommen und Gehen der Vorschau paarweise: [kommen, gehen][]
-function pairs(bookings: {bookedAt: Date}[]): [Date, Date][] {
-    const result: [Date, Date][] = [];
-    for (let i = 0; i + 1 < bookings.length; i += 2) result.push([bookings[i].bookedAt, bookings[i + 1].bookedAt]);
-    return result;
 }

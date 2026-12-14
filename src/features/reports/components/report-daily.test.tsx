@@ -271,3 +271,52 @@ describe("Zeitraum nachtragen", () => {
         expect(start.value).toBe("11:00");
     });
 });
+
+describe("Zusammenfassen", () => {
+    const ENTRIES_PATH = `/api/users/${USER.id}/time-entries`;
+    // 08:00–10:00, 10:15–12:00, 12:30–15:00 Berlin am Mittwoch, 2026-10-14 (Sommerzeit, UTC+2)
+    const entry = (id: string, type: string, utc: string) => ({
+        id,
+        userId: USER.id,
+        type,
+        bookedAt: `2026-10-14T${utc}:00.000Z`,
+        projectId: null,
+    });
+    const TWO_PAIRS = [entry("k1", "kommen", "06:00"), entry("g1", "gehen", "08:00")].concat([
+        entry("k2", "kommen", "08:15"),
+        entry("g2", "gehen", "10:00"),
+    ]);
+    const THREE_PAIRS = [...TWO_PAIRS, entry("k3", "kommen", "10:30"), entry("g3", "gehen", "13:00")];
+
+    function mockEntries(entries: object[]) {
+        const fallback = globalThis.fetch;
+        const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const {pathname} = new URL(String(input), "http://localhost");
+            if (pathname !== ENTRIES_PATH) return fallback(input, init);
+            return init?.method ? new Promise<Response>(() => {}) : Response.json(entries);
+        });
+        vi.stubGlobal("fetch", fetch);
+        return fetch;
+    }
+
+    it("bietet das Zusammenfassen erst ab drei Buchungspaaren an", async () => {
+        mockEntries(TWO_PAIRS);
+        renderPage();
+        expect(await screen.findAllByRole("button", {name: "Löschen"})).toHaveLength(4);
+        expect(screen.queryByRole("button", {name: "Zusammenfassen"})).toBeNull();
+    });
+
+    it("zeigt die Vorschau und fasst den Tag sofort zusammen", async () => {
+        const fetch = mockEntries(THREE_PAIRS);
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", {name: "Zusammenfassen"}));
+        expect(await screen.findByText("Vorher: 08:00–10:00, 10:15–12:00, 12:30–15:00")).toBeTruthy();
+        expect(screen.getByText("Nachher: 08:00–11:45, 12:30–15:00")).toBeTruthy();
+
+        fireEvent.click(screen.getByRole("button", {name: "Zusammenfassen"}));
+        await waitFor(() => expect(screen.getAllByRole("button", {name: "Löschen"})).toHaveLength(4));
+        expect(screen.getByText("11:45 Uhr")).toBeTruthy();
+        const [, init] = fetch.mock.calls.find(([, i]) => i?.method === "POST")!;
+        expect(JSON.parse(String(init!.body))).toEqual({mergeDay: "2026-10-14"});
+    });
+});
