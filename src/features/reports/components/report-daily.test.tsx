@@ -1,82 +1,14 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {createMemoryHistory, createRouter, RouterProvider} from "@tanstack/react-router";
-import {routeTree} from "@/routeTree.gen";
-import {UserProvider} from "@/components/login/user-provider";
-import {NotFound} from "@/application/layout/not-found";
+import {beforeEach, describe, expect, it} from "vitest";
+import {fireEvent, screen, waitFor} from "@testing-library/react";
+import {renderApp} from "@/tests/render-app";
+import {calls, fakeToday, mockFetch, type MockRequest, TEST_USER as USER, userPath} from "@/tests/test-utils";
 
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [],
-};
-
-function mockApi() {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
-            const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-            const {pathname} = new URL(raw, "http://localhost");
-            if (pathname === "/api/auth/me") return Response.json(USER);
-            if (pathname === "/api/users") return Response.json([USER]);
-            const user = `/api/users/${USER.id}`;
-            const empty = [
-                "/api/projects",
-                ...["time-entries", "vacations", "holidays", "sick-leaves"].map((a) => `${user}/${a}`),
-            ];
-            if (empty.includes(pathname)) {
-                return Response.json([]);
-            }
-            if (pathname === `/api/users/${USER.id}/settings`) return Response.json({settings: [], values: []}); // nur Defaults
-            return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
-        }),
-    );
-}
-
-function renderPage(path = "/user/reports/daily") {
-    const router = createRouter({
-        routeTree,
-        defaultNotFoundComponent: NotFound,
-        history: createMemoryHistory({initialEntries: [path]}),
-    });
-    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    render(
-        <QueryClientProvider client={queryClient}>
-            <UserProvider>
-                <RouterProvider router={router} />
-            </UserProvider>
-        </QueryClientProvider>,
-    );
-    return router;
-}
+const renderPage = (path = "/user/reports/daily") => renderApp(path);
 
 beforeEach(() => {
-    // Nur Date fälschen, Timer laufen normal weiter (React Query, findBy*)
-    vi.useFakeTimers({toFake: ["Date"]});
-    vi.setSystemTime(new Date("2026-10-14T12:00:00"));
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-    vi.stubGlobal("scrollTo", vi.fn());
-    mockApi();
-});
-
-afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    localStorage.clear();
+    fakeToday("2026-10-14T12:00:00");
+    mockFetch();
 });
 
 describe("Heute", () => {
@@ -119,25 +51,18 @@ describe("Heute", () => {
 });
 
 describe("Optimistic Write", () => {
-    const ENTRIES_PATH = `/api/users/${USER.id}/time-entries`;
+    const ENTRIES_PATH = userPath("time-entries");
     const KOMMEN = {id: "k1", userId: USER.id, type: "kommen", bookedAt: "2026-10-14T06:00:00.000Z", projectId: null};
     const GEHEN = {id: "g1", userId: USER.id, type: "gehen", bookedAt: "2026-10-14T08:00:00.000Z", projectId: null};
 
-    /** Buchungen liefern (read), schreibende Requests an write geben; alles andere wie mockApi */
+    /** Buchungen liefern (read), schreibende Requests an write geben; alles andere wie in mockFetch */
     function mockTimeEntries(
         entries: object[],
         write: () => Promise<Response>,
         read = async () => Response.json(entries),
     ) {
-        const fallback = globalThis.fetch;
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-                const {pathname} = new URL(String(input), "http://localhost");
-                if (!pathname.startsWith(ENTRIES_PATH)) return fallback(input, init);
-                return init?.method ? write() : read();
-            }),
-        );
+        const route = ({method}: MockRequest) => (method === "GET" ? read() : write());
+        mockFetch({[ENTRIES_PATH]: route, [`${ENTRIES_PATH}/:id`]: route});
     }
 
     const never = () => new Promise<Response>(() => {});
@@ -223,22 +148,8 @@ describe("Zeitraum nachtragen", () => {
         {id: "g1", userId: USER.id, type: "gehen", bookedAt: "2026-10-14T08:00:00.000Z", projectId: null},
     ];
 
-    beforeEach(() => {
-        // Für das Select von Radix, jsdom kennt beides nicht
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-    });
-
     async function openPeriod(entries: object[]) {
-        const fallback = globalThis.fetch;
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-                const {pathname} = new URL(String(input), "http://localhost");
-                if (pathname === `/api/users/${USER.id}/time-entries`) return Response.json(entries);
-                return fallback(input, init);
-            }),
-        );
+        mockFetch({[userPath("time-entries")]: entries});
         renderPage();
         await screen.findByRole("button", {name: "Kommen"});
         fireEvent.click(screen.getByRole("button", {name: "Buchung nachtragen"}));
@@ -273,7 +184,7 @@ describe("Zeitraum nachtragen", () => {
 });
 
 describe("Zusammenfassen", () => {
-    const ENTRIES_PATH = `/api/users/${USER.id}/time-entries`;
+    const ENTRIES_PATH = userPath("time-entries");
     // 08:00–10:00, 10:15–12:00, 12:30–15:00 Berlin am Mittwoch, 2026-10-14 (Sommerzeit, UTC+2)
     const entry = (id: string, type: string, utc: string) => ({
         id,
@@ -288,16 +199,9 @@ describe("Zusammenfassen", () => {
     ]);
     const THREE_PAIRS = [...TWO_PAIRS, entry("k3", "kommen", "10:30"), entry("g3", "gehen", "13:00")];
 
-    function mockEntries(entries: object[]) {
-        const fallback = globalThis.fetch;
-        const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-            const {pathname} = new URL(String(input), "http://localhost");
-            if (pathname !== ENTRIES_PATH) return fallback(input, init);
-            return init?.method ? new Promise<Response>(() => {}) : Response.json(entries);
-        });
-        vi.stubGlobal("fetch", fetch);
-        return fetch;
-    }
+    /** Schreibende Requests bleiben offen, die Liste zeigt die optimistische Änderung */
+    const mockEntries = (entries: object[]) =>
+        mockFetch({[ENTRIES_PATH]: ({method}: MockRequest) => (method === "GET" ? entries : new Promise(() => {}))});
 
     it("bietet das Zusammenfassen erst ab drei Buchungspaaren an", async () => {
         mockEntries(TWO_PAIRS);
@@ -316,7 +220,6 @@ describe("Zusammenfassen", () => {
         fireEvent.click(screen.getByRole("button", {name: "Zusammenfassen"}));
         await waitFor(() => expect(screen.getAllByRole("button", {name: "Löschen"})).toHaveLength(4));
         expect(screen.getByText("11:45 Uhr")).toBeTruthy();
-        const [, init] = fetch.mock.calls.find(([, i]) => i?.method === "POST")!;
-        expect(JSON.parse(String(init!.body))).toEqual({mergeDay: "2026-10-14"});
+        expect(calls(fetch, "POST")).toEqual([{path: ENTRIES_PATH, body: {mergeDay: "2026-10-14"}}]);
     });
 });

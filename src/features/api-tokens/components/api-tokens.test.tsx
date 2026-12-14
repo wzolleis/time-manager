@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {fireEvent, render, screen, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {UserContext} from "@/lib/user-context";
 import {ApiTokensPage} from "@features/api-tokens/components/api-tokens-page";
-
-const USER = {
-    id: "275f12fb-e116-4857-9f12-fbe116b857fb",
-    name: "Test",
-    email: "test@example.com",
-    avatarUrl: null,
-    roleIds: [],
-};
+import {calls, fakeToday, findRowOf, mockFetch, type MockRequest, TEST_USER as USER} from "@/tests/test-utils";
 
 const LAPTOP = {
     id: "a1",
@@ -25,19 +18,15 @@ const SERVER = {...LAPTOP, id: "a2", name: "Server", expiresAt: null};
 const TOKEN = "tm_geheim-nur-einmal-sichtbar";
 
 function mockApi() {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const {pathname} = new URL(String(input), "http://localhost");
-        const method = init?.method ?? "GET";
-        if (pathname === "/api/api-tokens" && method === "GET") return Response.json([LAPTOP, SERVER]);
-        if (pathname === "/api/api-tokens" && method === "POST") {
-            const body = JSON.parse(String(init?.body));
-            return Response.json({...SERVER, id: "a3", name: body.name, token: TOKEN}, {status: 201});
-        }
-        if (pathname === "/api/api-tokens/a2" && method === "DELETE") return new Response(null, {status: 204});
-        return Response.json({error: `Nicht gemockt: ${method} ${pathname}`}, {status: 404});
+    return mockFetch({
+        "/api/api-tokens": ({method, body}: MockRequest) => {
+            if (method === "GET") return [LAPTOP, SERVER];
+            if (method === "POST")
+                return Response.json({...SERVER, id: "a3", name: body.name, token: TOKEN}, {status: 201});
+        },
+        "/api/api-tokens/a2": ({method}: MockRequest) =>
+            method === "DELETE" ? new Response(null, {status: 204}) : undefined,
     });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
 }
 
 function renderPage() {
@@ -51,31 +40,7 @@ function renderPage() {
     );
 }
 
-const calls = (fetchMock: ReturnType<typeof mockApi>, method: string) =>
-    fetchMock.mock.calls.filter(([, init]) => (init?.method ?? "GET") === method);
-
-beforeEach(() => {
-    vi.useFakeTimers({toFake: ["Date"]});
-    vi.setSystemTime(new Date("2026-06-10T12:00:00"));
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        },
-    );
-});
-
-afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-});
-
-const findRowOf = (text: string) => screen.findByRole("row", {name: (name) => name.includes(text)});
+beforeEach(() => fakeToday("2026-06-10T12:00:00"));
 
 describe("ApiTokensPage", () => {
     it("markiert abgelaufene Tokens und zeigt Tokens ohne Ablauf", async () => {
@@ -98,8 +63,7 @@ describe("ApiTokensPage", () => {
         fireEvent.click(screen.getByRole("button", {name: "Erzeugen"}));
 
         expect(await screen.findByDisplayValue(TOKEN)).toBeTruthy();
-        const [, init] = calls(fetchMock, "POST")[0];
-        expect(JSON.parse(String(init?.body))).toEqual({name: "Claude Code", expiresInDays: 90});
+        expect(calls(fetchMock, "POST")[0].body).toEqual({name: "Claude Code", expiresInDays: 90});
 
         fireEvent.click(screen.getByRole("button", {name: "Fertig"}));
         fireEvent.click(screen.getByRole("button", {name: "Token erzeugen"}));
@@ -117,6 +81,6 @@ describe("ApiTokensPage", () => {
         const dialog = await screen.findByRole("alertdialog");
         fireEvent.click(within(dialog).getByRole("button", {name: "Widerrufen"}));
         await vi.waitFor(() => expect(calls(fetchMock, "DELETE")).toHaveLength(1));
-        expect(String(calls(fetchMock, "DELETE")[0][0])).toBe("/api/api-tokens/a2");
+        expect(calls(fetchMock, "DELETE")[0].path).toBe("/api/api-tokens/a2");
     });
 });

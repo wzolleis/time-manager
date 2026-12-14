@@ -86,6 +86,15 @@ direkt nach `mutate` und zeigt keinen Fehler. Eine neue Buchung hat bis zur Antw
 
 - Ausführen mit `npm run test:run`.
 - Hilfen im Backend: `netlify/functions/lib/<name>.test.ts`.
+- Komponenten-Tests nutzen die Hilfen in `src/tests/` und bauen das Gerüst nicht nach:
+  - `setup.ts` (in `vite.config.ts` als `setupFiles`): `cleanup`, `unstubAllGlobals`, `useRealTimers`,
+    `localStorage.clear`, dazu `ResizeObserver`, `scrollTo`, `scrollIntoView` und `hasPointerCapture` für jsdom
+  - `test-utils.ts`: `TEST_USER`, `userPath("vacations")`, `mockFetch(routes)` mit Defaults für den angemeldeten
+    User, die Einstellungen und leere Listen, `calls(fetchMock, method, path?)` mit dem Body als JSON,
+    `fakeToday`, `rowOf` und `findRowOf`
+  - `render-app.tsx`: `renderApp(path)` rendert die App mit Router und gibt den Router zurück, `createTestRouter(path)`
+  - In `mockFetch` ist ein Pfad entweder Daten (Antwort auf GET) oder eine Funktion `({method, path, params, body})`,
+    die eine Response, Daten oder `undefined` (nicht gemockt) liefert. Pfade dürfen Platzhalter wie `:id` haben.
 - Endpoints mit Datenbank prüft `scripts/api-walkthrough.sh` gegen `npm run dev:test`: `netlify dev` auf Port 8889
   mit der Testdatenbank `time_manager_test`. Nie gegen die Produktion (`features/boundaries/local-environment.md`).
 - shot braucht ein laufendes `netlify dev` mit Anmeldung.

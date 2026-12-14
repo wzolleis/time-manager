@@ -1,26 +1,20 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {describe, expect, it, vi} from "vitest";
+import {fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {UserRolesDialog} from "./user-roles-dialog";
 import {ADMIN_ROLE_ID, USER_ROLE_ID} from "@shared/role";
+import {calls, mockFetch, type MockRequest} from "@/tests/test-utils";
 
 const ADMIN = {id: ADMIN_ROLE_ID, name: "Administrator"};
 const USER_ROLE = {id: USER_ROLE_ID, name: "User"};
 const USER = {id: "275f12fb-e116-4857-9f12-fbe116b857fb", name: "Bob", email: "bob@example.com", avatarUrl: null};
 
 function mockApi(putResponse: () => Response) {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        const {pathname} = new URL(raw, "http://localhost");
-        if (pathname === "/api/roles") return Response.json([ADMIN, USER_ROLE]);
-        if (pathname === `/api/users/${USER.id}/roles`) {
-            return init?.method === "PUT" ? putResponse() : Response.json([USER_ROLE]);
-        }
-        return Response.json({error: `Nicht gemockt: ${pathname}`}, {status: 404});
+    return mockFetch({
+        "/api/roles": [ADMIN, USER_ROLE],
+        [`/api/users/${USER.id}/roles`]: ({method}: MockRequest) => (method === "PUT" ? putResponse() : [USER_ROLE]),
     });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
 }
 
 function renderDialog() {
@@ -31,11 +25,6 @@ function renderDialog() {
         </QueryClientProvider>,
     );
 }
-
-afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-});
 
 describe("UserRolesDialog", () => {
     it("zeigt die Rollen des Users und speichert die Auswahl", async () => {
@@ -51,8 +40,7 @@ describe("UserRolesDialog", () => {
         fireEvent.click(screen.getByRole("button", {name: "Speichern"}));
 
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
-        expect(JSON.parse(String(put?.[1]?.body))).toEqual({roleIds: [USER_ROLE_ID, ADMIN_ROLE_ID]});
+        expect(calls(fetchMock, "PUT")[0].body).toEqual({roleIds: [USER_ROLE_ID, ADMIN_ROLE_ID]});
     });
 
     it("zeigt die Meldung des Servers, wenn der letzte Administrator entfernt würde", async () => {
